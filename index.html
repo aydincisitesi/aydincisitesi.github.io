@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0f2537">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Aydıncı Sitesi">
+  <title>Aydıncı Sitesi — Şeffaf Apartman Portalı</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <div id="top-loader"></div>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <button class="brand-btn" onclick="App.switchTab('ozet')" title="Ana Sayfaya Dön">
+        <span id="header-logo-slot"><img src="./icon.svg" alt="Aydıncı Sitesi"></span>
+        <div>
+          <h1 id="header-site-title">Aydıncı Sitesi</h1>
+          <span>Şeffaf Gelir-Gider & Aidat Portalı</span>
+        </div>
+      </button>
+      <div class="header-actions">
+        <button id="header-guide-btn" class="btn btn-guide-pill btn-sm" onclick="App.openInstallGuideModal()" title="Ana ekrana ekleme rehberi">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span id="header-guide-label">Kurulum Rehberi</span>
+        </button>
+        <button class="btn btn-ghost btn-sm btn-bell" onclick="App.openNotificationsModal()" title="Bildirimler">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+          <span id="notif-bell-badge" class="bell-badge hidden">0</span>
+        </button>
+        <button id="font-toggle-btn" class="btn btn-ghost btn-sm" onclick="App.toggleLargeFont()">A+ Büyüt</button>
+        <button class="btn btn-ghost btn-sm" onclick="App.openHelpModal()">Yardım</button>
+        <button class="btn btn-ghost btn-sm" data-tab="yonetim" onclick="App.switchTab('yonetim')">Yönetim</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="desktop-nav" aria-label="Ana Menü">
+    <div class="desktop-nav-inner">
+      <button class="nav-tab active" data-tab="ozet" onclick="App.switchTab('ozet')">Ana Sayfa</button>
+      <button class="nav-tab" data-tab="dairem" onclick="App.switchTab('dairem')">Benim Dairem</button>
+      <button class="nav-tab" data-tab="faturalar" onclick="App.switchTab('faturalar')">Bina Faturaları</button>
+      <button class="nav-tab" data-tab="odemeler" onclick="App.switchTab('odemeler')">Ödeme Tablosu</button>
+      <button class="nav-tab" data-tab="pano" onclick="App.switchTab('pano')">Duyuru & Teşekkür</button>
+      <button class="nav-tab" data-tab="takvim" onclick="App.switchTab('takvim')">Bina Takvimi</button>
+      <button class="nav-tab" data-tab="planlar" onclick="App.switchTab('planlar')">Planlar & Anket</button>
+      <button class="nav-tab" data-tab="rehber" onclick="App.switchTab('rehber')">Rehber & Kurallar</button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div id="demo-mode-banner" class="banner-subtle hidden">
+      <span><strong>Önizleme Modu:</strong> Şu an cihazınızdaki örnek verilerle test ediyorsunuz. Canlıya geçmek için <code>js/config.js</code> içine Apps Script adresinizi ekleyin.</span>
+      <button class="btn btn-outline btn-xs" onclick="App.resetDemoData()">Demoyu Sıfırla</button>
+    </div>
+
+    <div id="android-install-banner" class="banner-subtle hidden">
+      <span><strong>Ana Ekrana Ekleyin:</strong> Tek dokunuşla telefonunuza uygulama simgesi olarak yerleşir.</span>
+      <button class="btn btn-primary btn-sm" onclick="App.triggerAndroidInstall()">Ana Ekrana Ekle</button>
+    </div>
+
+    <div id="ios-install-banner" class="banner-subtle hidden">
+      <span><strong>iPhone Ana Ekrana Ekleme:</strong> Uygulamayı ana ekranınıza 3 adımda simge olarak ekleyin.</span>
+      <div class="btn-group">
+        <button class="btn btn-primary btn-xs" onclick="App.openInstallGuideModal('ios')">Görsel Rehberi Aç</button>
+        <button class="btn btn-outline btn-xs" onclick="App.dismissIosBanner()">Kapat</button>
+      </div>
+    </div>
+
+    <div id="app-root"></div>
+  </main>
+
+  <nav class="mobile-nav" aria-label="Mobil Alt Menü">
+    <button class="active" data-tab="ozet" onclick="App.switchTab('ozet')">
+      <span class="mnav-icon">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z"/></svg>
+      </span>
+      <span class="mnav-label">Ana Sayfa</span>
+    </button>
+    <button data-tab="dairem" onclick="App.switchTab('dairem')">
+      <span class="mnav-icon">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      </span>
+      <span class="mnav-label">Dairem</span>
+    </button>
+    <button data-tab="faturalar" onclick="App.switchTab('faturalar')">
+      <span class="mnav-icon">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+      </span>
+      <span class="mnav-label">Faturalar</span>
+    </button>
+    <button data-tab="odemeler" onclick="App.switchTab('odemeler')">
+      <span class="mnav-icon">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+      </span>
+      <span class="mnav-label">Ödemeler</span>
+    </button>
+    <button data-tab="pano" onclick="App.switchTab('pano')">
+      <span class="mnav-icon">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+      </span>
+      <span class="mnav-label">Pano</span>
+    </button>
+  </nav>
+
+  <!-- 4 Adımda Kolay Kullanım Rehberi -->
+  <div id="help-guide-modal" class="modal-backdrop" onclick="if(event.target===this) App.closeHelpModal()">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3>Uygulama Nasıl Kullanılır? (4 Kısa Adım)</h3>
+        <button class="btn-icon" onclick="App.closeHelpModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-steps">
+          <div class="help-step">
+            <span class="step-badge">1</span>
+            <div>
+              <strong>Bina Kasası ve Faturaları Şifresiz İnceleyin</strong>
+              <p>Ana sayfadaki işlem kutularına dokunarak binanın kasasındaki tutarı, ortak fatura belgelerini, ay ay ödeme durumunu ve duyuru/teşekkür panosunu şifre girmeden görebilirsiniz.</p>
+            </div>
+          </div>
+          <div class="help-step">
+            <span class="step-badge">2</span>
+            <div>
+              <strong>Kendi Daireniz ve IBAN Kopyalama</strong>
+              <p><strong>Benim Dairem</strong> bölümüne girin. Yönetimin WhatsApp'tan gönderdiği kişisel linke bir kez dokunduysanız otomatik açılır; yoksa daire numaranızı ve 4 haneli şifrenizi girin. <strong>IBAN Kopyala</strong> düğmesiyle banka bilgisini tek dokunuşla alabilirsiniz.</p>
+            </div>
+          </div>
+          <div class="help-step">
+            <span class="step-badge">3</span>
+            <div>
+              <strong>Ödeme veya Arıza Bildirimi</strong>
+              <p>Ödemenizi bankadan yaptıktan sonra <strong>Benim Dairem</strong> sayfasından bildirim gönderebilir, bina ortak alanlarındaki arızaları fotoğrafıyla görevli ve yöneticiye iletebilirsiniz.</p>
+            </div>
+          </div>
+          <div class="help-step">
+            <span class="step-badge">4</span>
+            <div>
+              <strong>Yazıyı Büyütme ve Ana Sayfaya Dönme</strong>
+              <p>Yazılar küçük geliyorsa sağ üstteki <strong>A+ Büyüt</strong> düğmesine dokunun. Hangi sayfada olursanız olun sol üstteki <strong>Ana Sayfaya Dön</strong> düğmesi sizi başlangıç ekranına getirir.</p>
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-block" style="margin-top:18px;" onclick="App.closeHelpModal()">Anladım, Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Daire Düzenleme Modalı -->
+  <div id="edit-apt-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="edit-apt-title">Daire Düzenle</h3>
+        <button class="btn-icon" onclick="document.getElementById('edit-apt-modal').classList.remove('open')">✕</button>
+      </div>
+      <div class="modal-body">
+        <form onsubmit="App.handleSaveApartmentEdit(event)">
+          <input type="hidden" name="daire_no">
+          <div class="form-group"><label>Sakin Adı Soyadı</label><input name="sakin_adi" type="text" class="input-text"></div>
+          <div class="form-group"><label>Sakin Telefonu (Yalnızca yönetim görür — Arama & WhatsApp için)</label><input name="telefon" type="tel" class="input-text" placeholder="05XX XXX XX XX"></div>
+          <div class="form-group"><label>Ev Sahibi Adı Soyadı (Kiracı varsa)</label><input name="ev_sahibi_adi" type="text" class="input-text"></div>
+          <div class="form-group"><label>Ev Sahibi Telefonu (Opsiyonel)</label><input name="ev_sahibi_tel" type="tel" class="input-text" placeholder="05XX XXX XX XX"></div>
+          <div class="form-group"><label>Sisteme Geçiş Öncesi Devreden Borç (TL)</label><input name="onceki_devir_borc" type="text" inputmode="decimal" data-money class="input-text"></div>
+          <button type="submit" class="btn btn-primary btn-block">Değişiklikleri Kaydet</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+
+
+  <!-- Ana Ekrana Ekleme (Android Otomatik + iOS Görsel Rehber) Modalı -->
+  <div id="install-guide-modal" class="modal-backdrop" onclick="if(event.target===this) App.closeInstallGuideModal()">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Uygulamayı Ana Ekrana Ekle</h3>
+        <button class="btn-icon" onclick="App.closeInstallGuideModal()">✕</button>
+      </div>
+      <div class="modal-body" id="install-guide-body"></div>
+    </div>
+  </div>
+
+  <!-- Bildirim Çanı Penceresi -->
+  <div id="notif-drawer-modal" class="modal-backdrop" onclick="if(event.target===this) App.closeNotificationsModal()">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Son Bildirimler & Güncellemeler</h3>
+        <button class="btn-icon" onclick="App.closeNotificationsModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="notif-drawer-body" class="flat-feed"></div>
+        <hr class="sep">
+        <div class="stack-btns">
+          <button class="btn btn-primary btn-sm btn-block" onclick="App.closeNotificationsModal();App.openInstallGuideModal()">Ana Ekrana Ekleme Rehberi</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="print-area"></div>
+
+  <script src="./js/config.js"></script>
+  <script src="./js/utils.js"></script>
+  <script src="./js/themes.js"></script>
+  <script src="./js/api.js"></script>
+  <script src="./js/ui-public.js"></script>
+  <script src="./js/ui-resident.js"></script>
+  <script src="./js/ui-admin.js"></script>
+  <script src="./js/qr.js"></script>
+  <script src="./js/send.js"></script>
+  <script src="./js/bugun.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
