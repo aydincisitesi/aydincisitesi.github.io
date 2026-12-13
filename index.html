@@ -115,10 +115,15 @@
   <div id="help-guide-modal" class="modal-backdrop" onclick="if(event.target===this) App.closeHelpModal()">
     <div class="modal-card modal-lg">
       <div class="modal-header">
-        <h3>Uygulama Nasıl Kullanılır? (4 Kısa Adım)</h3>
+        <h3>Yardım ve Kullanım Rehberi</h3>
         <button class="btn-icon" onclick="App.closeHelpModal()">✕</button>
       </div>
       <div class="modal-body">
+        <div class="help-guides">
+          <a class="btn btn-accent btn-block" href="rehber/kullanim.html">Resimli Kullanım Rehberi</a>
+          <a class="btn btn-outline btn-block" id="help-admin-guide" href="rehber/yonetici.html" style="display:none;">Yönetici Kullanım Rehberi</a>
+        </div>
+        <h4 style="margin:14px 0 8px;">Kısaca 4 adım</h4>
         <div class="help-steps">
           <div class="help-step">
             <span class="step-badge">1</span>

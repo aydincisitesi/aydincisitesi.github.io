@@ -184,6 +184,8 @@ window.App = (function () {
 
   function openHelpModal() {
     const m = document.getElementById('help-guide-modal');
+    const g = document.getElementById('help-admin-guide');
+    if (g) g.style.display = state.adminData ? '' : 'none';
     if (m) m.classList.add('open');
   }
 
