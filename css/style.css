@@ -1197,3 +1197,10 @@ details.card summary { cursor: pointer; min-height: 32px; }
 .bildir-metin { white-space: pre-line; word-break: break-word; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; }
 #bildir-modal a { text-align: center; text-decoration: none; }
 .help-guides a { text-align: center; text-decoration: none; }
+.brand-btn { margin-right: auto; }
+.kimlik { order: 3; margin-left: 10px; max-width: 190px; padding: 4px 10px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); border-radius: 10px; color: #fff; text-align: right; cursor: pointer; line-height: 1.2; }
+.kimlik[hidden] { display: none; }
+.kimlik strong, .kimlik small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kimlik strong { font-size: .8rem; }
+.kimlik small { font-size: .72rem; opacity: .85; }
+@media (max-width: 700px) { .kimlik { order: 0; margin-left: 0; max-width: 55%; } }

@@ -275,6 +275,28 @@ window.App = (function () {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  /** Sağ üstte kimin giriş yaptığını gösterir: daire sakini ve/veya yetkili. */
+  function updateIdentity() {
+    const el = document.getElementById('header-kimlik');
+    if (!el) return;
+    const d = state.residentData && state.residentData.daire;
+    const s = state.adminData && state.adminData.staff;
+    let ad = '', alt = '';
+    if (s) {
+      const roller = { sahip: 'Sistem Sahibi', yonetici: 'Yönetici', gorevli: 'Görevli', denetci: 'Denetçi' };
+      ad = String(s.ad_soyad || '').replace(/\s*\(.*\)\s*$/, '');
+      alt = (roller[s.rol] || 'Yetkili') + (d ? ' · Daire ' + d.daire_no : '');
+    } else if (d) {
+      const malik = d.sub_role && d.sub_role !== 'sakin';
+      ad = (malik && d.ev_sahibi_adi) || d.sakin_adi || '';
+      alt = 'Daire ' + d.daire_no + (malik ? ' · Ev Sahibi' : '');
+    }
+    el.hidden = !alt;
+    el.setAttribute('data-hedef', s ? 'yonetim' : 'dairem');
+    el.querySelector('strong').textContent = ad;
+    el.querySelector('small').textContent = alt;
+  }
+
   function render() {
     // Nav aktif durumu
     document.querySelectorAll('[data-tab]').forEach(function (btn) {
@@ -282,6 +304,7 @@ window.App = (function () {
     });
 
     updateNotificationBadge();
+    updateIdentity();
     updateGuideButton();
     const root = document.getElementById('app-root');
     if (!root) return;
