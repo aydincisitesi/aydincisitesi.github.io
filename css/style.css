@@ -1191,3 +1191,5 @@ details.card summary { cursor: pointer; min-height: 32px; }
 .qr-preview { width: 220px; max-width: 100%; border: 1px dashed var(--border); margin-bottom: 10px; }
 @page qrsayfa { size: A4; margin: 0; }
 @media print { .qr-sheet { page: qrsayfa; display: block; width: 100%; page-break-after: always; } }
+
+.imza { text-align: right; font-size: .75rem; font-style: italic; opacity: .6; margin: 16px 4px 4px; }
