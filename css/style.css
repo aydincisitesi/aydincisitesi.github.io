@@ -1194,4 +1194,6 @@ details.card summary { cursor: pointer; min-height: 32px; }
 
 .imza { text-align: right; font-size: .75rem; font-style: italic; opacity: .6; margin: 16px 4px 4px; }
 .help-guides { display: grid; gap: 8px; }
+.bildir-metin { white-space: pre-line; word-break: break-word; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; }
+#bildir-modal a { text-align: center; text-decoration: none; }
 .help-guides a { text-align: center; text-decoration: none; }

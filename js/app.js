@@ -618,6 +618,7 @@ window.App = (function () {
         foto_base64: fotoBase64
       });
       Utils.toast('Ödeme onaylı olarak işlendi.');
+      Bildir.payment(state.adminData, Number(fd.get('daire_no')), Utils.parseTL(fd.get('tutar')), 'onaylandi');
       e.target.reset();
       await refreshAdmin();
     } catch (err) {
@@ -635,6 +636,8 @@ window.App = (function () {
         id: id, durum: durum
       });
       Utils.toast('Ödeme durumu güncellendi.');
+      const odeme = ((state.adminData && state.adminData.payments) || []).find(function (x) { return String(x.id) === String(id); });
+      if (odeme) Bildir.payment(state.adminData, odeme.daire_no, odeme.tutar, durum);
       await refreshAdmin();
     } catch (err) {
       Utils.toast(err.message, 'error');
@@ -796,6 +799,8 @@ window.App = (function () {
         id: id, durum: fd.get('durum'), yanit: fd.get('yanit')
       });
       Utils.toast('Arıza/şikayet güncellendi.');
+      const ariza = ((state.adminData && state.adminData.complaints) || []).find(function (x) { return String(x.id) === String(id); });
+      Bildir.complaint(state.adminData, ariza, fd.get('durum'), fd.get('yanit'));
       await refreshAdmin();
     } catch (err) {
       Utils.toast(err.message, 'error');
@@ -1101,7 +1106,9 @@ window.App = (function () {
     if (!badge || !state.publicData) return;
     const seen = localStorage.getItem(NOTIF_SEEN_KEY) || '';
     const items = UiPublic.buildNotificationItems(state.publicData, state.residentData);
-    const unread = seen ? items.filter(function (it) { return String(it.date) > seen; }).length : Math.min(items.length, 9);
+    const pubItems = items.filter(function (it) { return !it.personal; });
+    const unread = (seen ? pubItems.filter(function (it) { return String(it.date) > seen; }).length : Math.min(pubItems.length, 9))
+      + items.filter(function (it) { return it.unread; }).length;
     if (unread > 0) {
       badge.textContent = unread > 9 ? '9+' : String(unread);
       badge.classList.remove('hidden');
@@ -1126,6 +1133,7 @@ window.App = (function () {
       }).join('') : '<p class="muted">Yeni bildirim bulunmuyor.</p>';
     }
     localStorage.setItem(NOTIF_SEEN_KEY, Utils.todayStr() + ' 23:59:59');
+    Bildir.markRead(state.residentData);
     updateNotificationBadge();
     const m = document.getElementById('notif-drawer-modal');
     if (m) m.classList.add('open');

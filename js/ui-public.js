@@ -764,7 +764,8 @@ window.UiPublic = (function () {
         tab: 'dairem'
       });
     }
-    return items.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, 12);
+    const mine = Bildir.items(res);
+    return mine.concat(items.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, 12 - Math.min(mine.length, 6)));
   }
 
 

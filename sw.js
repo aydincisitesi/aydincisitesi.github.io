@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aydinci-pwa-v9.5.0-canli';
+const CACHE_NAME = 'aydinci-pwa-v9.6.0-canli';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -18,6 +18,7 @@ const STATIC_ASSETS = [
   './js/qr.js',
   './js/send.js',
   './js/bugun.js',
+  './js/bildir.js',
   './js/app.js'
 ];
 
