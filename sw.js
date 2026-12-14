@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aydinci-pwa-v9.7.0-canli';
+const CACHE_NAME = 'aydinci-pwa-v9.8.0-canli';
 const STATIC_ASSETS = [
   './',
   './index.html',

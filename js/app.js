@@ -97,13 +97,18 @@ window.App = (function () {
       if (badge) badge.classList.remove('hidden');
     }
 
+    // Hız: veriler sırayla değil birlikte istenir.
+    const resToken = localStorage.getItem(RES_TOKEN_KEY), staffToken = localStorage.getItem(STAFF_TOKEN_KEY);
+    const resIstek = resToken ? Api.call('resident_login', { token: resToken }) : null;
+    const staffIstek = staffToken ? Api.call('admin_dashboard', { staff_token: staffToken }) : null;
+    [resIstek, staffIstek].forEach(function (p) { if (p) p.catch(function () {}); });
     await loadPublicData('');
 
     // Kayıtlı oturumları sessizce yükle
     const savedResToken = localStorage.getItem(RES_TOKEN_KEY);
     if (savedResToken) {
       try {
-        state.residentData = await Api.call('resident_login', { token: savedResToken });
+        state.residentData = await (savedResToken === resToken && resIstek ? resIstek : Api.call('resident_login', { token: savedResToken }));
       } catch (e) {
         if (e.network) Utils.toast(e.message, 'error');
         else { localStorage.removeItem(RES_TOKEN_KEY); Utils.toast('Giriş linkiniz artık geçerli değil. Yöneticiden yenisini isteyin.', 'error'); }
@@ -112,7 +117,7 @@ window.App = (function () {
     const savedStaffToken = localStorage.getItem(STAFF_TOKEN_KEY);
     if (savedStaffToken) {
       try {
-        state.adminData = await Api.call('admin_dashboard', { staff_token: savedStaffToken });
+        state.adminData = await (savedStaffToken === staffToken && staffIstek ? staffIstek : Api.call('admin_dashboard', { staff_token: savedStaffToken }));
       } catch (e) {
         if (!e.network) localStorage.removeItem(STAFF_TOKEN_KEY);
     localStorage.removeItem(SETUP_STEP1_KEY);
@@ -218,6 +223,7 @@ window.App = (function () {
   }
 
   async function loadPublicData(donem, skipCache) {
+    let eldeki = null; // önbellekten gösterilen veri
     if (!skipCache) {
       const cached = Api.getCachedPublic(donem);
       if (cached) {
@@ -225,11 +231,15 @@ window.App = (function () {
         state.activeDonem = cached.activeDonem;
         if (window.Themes && cached.settings) Themes.apply(cached.settings.tema_kodu, cached.settings.logo_kodu, cached.settings.ozel_logo_url);
         render();
+        eldeki = cached;
       }
     }
-    setLoading(true);
+    // Eldeki veri gösteriliyorsa ekran "bekleyin" ile kapatılmaz, yenileme arkada yapılır.
+    if (!eldeki) setLoading(true);
+    let degisti = true;
     try {
       const data = await Api.call('public_data', { donem: donem || '' });
+      degisti = !eldeki || JSON.stringify(data) !== JSON.stringify(eldeki);
       state.publicData = data;
       state.activeDonem = data.activeDonem;
       Api.setCachedPublic(donem, data);
@@ -244,8 +254,9 @@ window.App = (function () {
       state.loadError = true;
       Utils.toast(err.message || 'Veriler yüklenemedi.', 'error');
     } finally {
-      setLoading(false);
-      render();
+      if (!eldeki) setLoading(false);
+      const yaziyor = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+      if (!eldeki || (degisti && !yaziyor)) render();
     }
   }
 
@@ -255,7 +266,7 @@ window.App = (function () {
   }
 
   window.addEventListener('popstate', function (e) {
-    const open = document.querySelectorAll('.modal-backdrop.open');
+    const open = document.querySelectorAll('.modal-backdrop.open:not(.zorunlu)');
     if (open.length) {
       open.forEach(function (m) { m.classList.remove('open'); });
       pushView();
@@ -297,6 +308,58 @@ window.App = (function () {
     el.querySelector('small').textContent = alt;
   }
 
+  // ---------------- İLK GİRİŞ: KVKK + TELEFON ----------------
+  function needsOnboarding() {
+    const d = state.residentData && state.residentData.daire;
+    if (!d || d.telefon === undefined) return false; // eski sunucu sürümünde sorulmaz
+    return !d.telefon || (d.sub_role === 'sakin' && !d.kvkk_onayli);
+  }
+
+  function updateOnboarding() {
+    let el = document.getElementById('onboard-modal');
+    if (!needsOnboarding() || state.onboardSkipped) { if (el) el.remove(); return; }
+    if (el) return;
+    const d = state.residentData.daire;
+    const yetkili = Boolean(localStorage.getItem(STAFF_TOKEN_KEY));
+    el = document.createElement('div');
+    el.id = 'onboard-modal';
+    el.className = 'modal-backdrop open zorunlu';
+    el.innerHTML =
+      '<div class="modal-card"><div class="modal-header"><h3>Hoş geldiniz · Daire ' + Number(d.daire_no) + '</h3></div>' +
+      '<div class="modal-body"><form onsubmit="App.handleOnboard(event)">' +
+      '<p class="small-txt">Devam etmek için aydınlatma metnini onaylayıp cep telefonunuzu yazın. Bu bilgiler bir kez istenir.</p>' +
+      '<div class="bildir-metin small-txt"><strong>KVKK Aydınlatma Metni</strong>\nAd soyad, daire numarası, telefon ve aidat/ödeme bilgileriniz ' +
+      Utils.escapeHtml((state.publicData && state.publicData.settings && state.publicData.settings.yonetici_ad) || 'bina yönetimi') +
+      ' tarafından bina gelir-gider takibi, bakım işleri ve size bilgi vermek amacıyla işlenir. Telefonunuzu yalnızca yetkili yönetim görür; diğer sakinlerle ve üçüncü kişilerle paylaşılmaz. Bilgilerinizin düzeltilmesini veya silinmesini yönetimden isteyebilirsiniz.</div>' +
+      '<label class="onay-satir"><input type="checkbox" name="onay" required> <span>Okudum, onaylıyorum.</span></label>' +
+      '<div class="form-group"><label>Cep Telefonunuz</label><input name="telefon" type="tel" inputmode="numeric" autocomplete="tel" class="input-text" placeholder="05XX XXX XX XX" required value="' + Utils.escapeHtml(d.telefon || '') + '"></div>' +
+      '<button type="submit" class="btn btn-primary btn-block">Kaydet ve Devam Et</button>' +
+      '<button type="button" class="btn btn-outline btn-block" style="margin-top:8px;" onclick="App.' + (yetkili ? 'skipOnboard()">Sonra (yetkili)' : 'logoutResident()">Çıkış') + '</button>' +
+      '</form></div></div>';
+    document.body.appendChild(el);
+  }
+
+  function skipOnboard() { state.onboardSkipped = true; updateOnboarding(); }
+
+  async function handleOnboard(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const tel = String(fd.get('telefon') || '').replace(/\D/g, '').replace(/^90(?=5)/, '').replace(/^0/, '');
+    if (!/^5\d{9}$/.test(tel)) { Utils.toast('Cep telefonunu 05XX XXX XX XX biçiminde yazın.', 'error'); return; }
+    setLoading(true);
+    try {
+      const res = await Api.call('resident_onboard', { token: state.residentData.daire.token, telefon: '0' + tel, onay: true });
+      state.residentData.daire.telefon = res.telefon;
+      state.residentData.daire.kvkk_onayli = true;
+      Utils.toast('Bilgileriniz kaydedildi.');
+      render();
+    } catch (err) {
+      Utils.toast(err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  }
+
   function render() {
     // Nav aktif durumu
     document.querySelectorAll('[data-tab]').forEach(function (btn) {
@@ -305,6 +368,7 @@ window.App = (function () {
 
     updateNotificationBadge();
     updateIdentity();
+    updateOnboarding();
     updateGuideButton();
     const root = document.getElementById('app-root');
     if (!root) return;
@@ -843,6 +907,8 @@ window.App = (function () {
     modal.querySelector('[name="telefon"]').value = Utils.formatPhone(d.telefon || '');
     const ot = modal.querySelector('[name="ev_sahibi_tel"]'); if (ot) ot.value = Utils.formatPhone(d.ev_sahibi_tel || '');
     modal.querySelector('[name="onceki_devir_borc"]').value = d.onceki_devir_borc || 0;
+    modal.querySelector('[name="kvkk_sifirla"]').checked = false;
+    document.getElementById('edit-apt-kvkk').textContent = d.kvkk_onay_tarihi ? 'KVKK onayı: ' + String(d.kvkk_onay_tarihi).slice(0, 10) : 'KVKK onayı: henüz yok';
     modal.classList.add('open');
   }
 
@@ -859,6 +925,7 @@ window.App = (function () {
         sakin_adi: fd.get('sakin_adi'),
         ev_sahibi_adi: fd.get('ev_sahibi_adi'),
         telefon: fd.get('telefon'),
+        kvkk_sifirla: fd.get('kvkk_sifirla') === 'on',
         ev_sahibi_tel: fd.get('ev_sahibi_tel') || '',
         onceki_devir_borc: Utils.parseTL(fd.get('onceki_devir_borc'))
       });
@@ -1825,7 +1892,7 @@ window.App = (function () {
   }
 
   return {
-    state, init, rerender: render, openDekont, switchTab, toggleLargeFont, openHelpModal, closeHelpModal, openNotificationsModal, closeNotificationsModal, handleSelectTheme, handleSelectLogo, handleUploadCustomLogo, handleSaveApiOverride, isStandaloneMode, openInstallGuideModal, closeInstallGuideModal, setInstallGuideOs, setIosGuideStep, onFileInputPreview, handleToggleStaffPerm, openNextQueuedWhatsApp, resetWaQueue, shiftCalendarMonth, resetCalendarToday, selectCalendarDate, setCalendarViewMode, setAptViewMode, setAptSearch, toggleAptMissingPhone, handleBulkSavePhones, exportPhonesCsv, setUsageFilter, exportUsageLogsCsv, copyLastShareMessage, clearLastShareMessage, triggerAndroidInstall, dismissIosBanner,
+    state, init, rerender: render, openDekont, switchTab, toggleLargeFont, openHelpModal, closeHelpModal, handleOnboard, skipOnboard, openNotificationsModal, closeNotificationsModal, handleSelectTheme, handleSelectLogo, handleUploadCustomLogo, handleSaveApiOverride, isStandaloneMode, openInstallGuideModal, closeInstallGuideModal, setInstallGuideOs, setIosGuideStep, onFileInputPreview, handleToggleStaffPerm, openNextQueuedWhatsApp, resetWaQueue, shiftCalendarMonth, resetCalendarToday, selectCalendarDate, setCalendarViewMode, setAptViewMode, setAptSearch, toggleAptMissingPhone, handleBulkSavePhones, exportPhonesCsv, setUsageFilter, exportUsageLogsCsv, copyLastShareMessage, clearLastShareMessage, triggerAndroidInstall, dismissIosBanner,
     changePublicPeriod, setExpenseFilter, setMatrixFilter, setMatrixSearch, setBoardFilter, setAdminSubTab,
     handleResidentLogin, logoutResident, forgotPin, forgotSubmit, openPinChange, pinChangeSubmit, acceptKvkk, handleResidentPaymentSubmit, handleResidentComplaintSubmit, votePoll,
     handleStaffLogin, logoutStaff, shareGeneralReminder, refreshAdmin, handleCreatePeriod, handleAdminRecordPayment, handlePaymentStatus, handleDeletePayment, handleUpdatePlanStatus, onChargeTypeChange, recalcChargeSplit, onExpenseCatChange, updateExpenseSplitPreview, setChargePeriodFilter, handleAddChargeItem, handleDeleteChargeItem, handlePhoneEnterKey, setWaPeriod, setWaSelectedApt, openPersonalWaForApt, openDynamicWhatsApp, resetWaTemplatesToDefault, handleTogglePollStatus, handleChangeStaffPin,

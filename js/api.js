@@ -634,6 +634,7 @@ let anahtar = '';
           pin: auth.subRole === 'sakin' ? String(d.pin) : '',
           ev_sahibi_adi: d.ev_sahibi_adi, muaf: d.muaf, sub_role: auth.subRole,
           token: auth.subRole === 'ev_sahibi' ? d.ev_sahibi_token : d.token,
+          telefon: String((auth.subRole === 'sakin' ? d.telefon : d.ev_sahibi_tel) || ''),
           kvkk_onayli: Boolean(d.kvkk_onay_tarihi), kvkk_onay_tarihi: d.kvkk_onay_tarihi,
           onceki_devir_borc: Number(d.onceki_devir_borc || 0), devir_kalan: alloc.devirKalan
         },
@@ -649,6 +650,15 @@ let anahtar = '';
         complaints: db.complaints.filter(function (c) { return c.daire_no === d.daire_no; }).reverse(),
         myVotes: db.votes.filter(function (v) { return v.daire_no === d.daire_no; })
       };
+    }
+
+    if (action === 'resident_onboard') {
+      const auth = findDemoResident();
+      if (auth.subRole === 'sakin') auth.daire.telefon = p.telefon; else auth.daire.ev_sahibi_tel = p.telefon;
+      auth.daire.kvkk_onay_tarihi = new Date().toISOString().slice(0, 19).replace('T', ' ');
+      demoLog(db, 'Daire ' + auth.daire.daire_no, auth.subRole, 'KVKK_ONAY', 'Aydınlatma metni onaylandı, telefon kaydedildi.');
+      saveDemoDb(db);
+      return { telefon: p.telefon };
     }
 
     if (action === 'resident_kvkk_accept') {
@@ -1145,9 +1155,10 @@ let anahtar = '';
       const d = db.apartments.find(function (x) { return x.daire_no === Number(p.daire_no); });
       if (d) {
         if (p.sakin_adi !== undefined) {
-          if (String(d.sakin_adi || '').trim() !== String(p.sakin_adi).trim() && db.kurtarma) delete db.kurtarma[d.daire_no];
+          if (String(d.sakin_adi || '').trim() !== String(p.sakin_adi).trim()) { if (db.kurtarma) delete db.kurtarma[d.daire_no]; d.kvkk_onay_tarihi = ''; }
           d.sakin_adi = String(p.sakin_adi).trim();
         }
+        if (p.kvkk_sifirla) d.kvkk_onay_tarihi = '';
         if (p.ev_sahibi_adi !== undefined) d.ev_sahibi_adi = String(p.ev_sahibi_adi).trim();
         if (p.telefon !== undefined) d.telefon = String(p.telefon).trim();
         if (p.ev_sahibi_tel !== undefined) d.ev_sahibi_tel = String(p.ev_sahibi_tel).trim();
@@ -1369,8 +1380,7 @@ let anahtar = '';
       const raw = localStorage.getItem(CACHE_KEY + '_' + (donem || 'latest'));
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      const ttl = ((window.APP_CONFIG && window.APP_CONFIG.CACHE_TTL_MINUTES) || 5) * 60 * 1000;
-      if (Date.now() - parsed.ts < ttl) return parsed.data;
+      return parsed.data; // yaşı ne olursa olsun önce gösterilir, hemen ardından yenisi istenir
     } catch (e) {}
     return null;
   }
