@@ -242,7 +242,10 @@ window.Bildirim = (function () {
       '<div><strong>Telefon Bildirimleri</strong> ' + sayi +
       '<div class="muted small-txt">' + (benim ? 'Bu telefon yeni ödeme bildirimi ve arıza kayıtlarını (yetkinize göre) alıyor.' : 'Yeni ödeme bildirimi ve arıza kayıtları bu telefona anında gelsin.') + '</div>' +
       (durum.hata && !st().residentData ? '<div class="text-danger small-txt">' + Utils.escapeHtml(durum.hata) + '</div>' : '') + sunucu +
-      '</div><div class="btn-group">' + sag + '</div></div></div>';
+      '</div><div class="btn-group">' + sag +
+      (dash.staff && (dash.staff.rol === 'sahip' || (dash.staff.yetkiler || {}).kurulum_tema)
+        ? '<button class="btn btn-ghost btn-sm" onclick="App.setAdminSubTab(\'gorunum_bildirim\')">Bildirim Ayarları</button>' : '') +
+      '</div></div></div>';
   }
 
   function st() { return App.state; }

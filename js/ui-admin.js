@@ -326,8 +326,8 @@ window.UiAdmin = (function () {
     if (hasPerm(dash, 'kurulum_tema')) {
       sections.push({
         id: 'gorunum_bildirim', group: 'diger', icon: 'palette',
-        title: 'Tema, Logo, Aidat & Yasal Eşik',
-        desc: '5 kurumsal tema, 5 bağımsız logo, otomatik aidat ve KMK m.20 icra eşiği ayarları.',
+        title: 'Tema, Logo, Aidat & Bildirim Ayarları',
+        desc: 'Tema ve logo, telefon bildirimlerinin ne zaman gideceği, otomatik aidat ve KMK m.20 icra eşiği ayarları.',
         badge: 'Görünüm & Aidat',
         badgeCls: 'badge-neutral'
       });
@@ -1274,6 +1274,43 @@ window.UiAdmin = (function () {
   }
 
 
+  /** Telefon bildirimlerinin ne zaman gideceği (Ayarlar tablosundaki BILDIRIM_* anahtarları). */
+  function renderBildirimAyarlari(st) {
+    const mod = st.BILDIRIM_HATIRLAT || 'evet';
+    const duyuru = st.BILDIRIM_DUYURU !== 'hayir';
+    const saat = Number(st.BILDIRIM_SAAT || 10);
+    const secenek = function (deger, yazi, secili) {
+      return '<option value="' + deger + '"' + (secili ? ' selected' : '') + '>' + yazi + '</option>';
+    };
+    let saatler = '';
+    for (let s = 8; s <= 21; s++) saatler += secenek(String(s), String(s).padStart(2, '0') + ':00', s === saat);
+    return (
+      '<div class="card">' +
+      '  <div class="card-header"><div><h3>Telefon Bildirimleri</h3><p class="muted small-txt">Sakinlerin telefonuna ne zaman bildirim gideceğini seçin. Ödeme onayı, arıza yanıtı ve yetkililere giden yeni ödeme/arıza bildirimleri her zaman anında gider.</p></div></div>' +
+      (st.BILDIRIM_KURULU === 'evet' ? '' : '<p class="text-danger small-txt" style="margin-bottom:10px;">Bildirim sunucusu henüz kurulmadı; ayarlar kurulumdan sonra geçerli olur.</p>') +
+      '  <form onsubmit="App.handleSaveSettings(event)">' +
+      '    <div class="form-row">' +
+      '      <div class="form-group"><label>Borç hatırlatması</label><select name="BILDIRIM_HATIRLAT" class="input-select">' +
+      secenek('evet', 'Son ödeme günlerinde (3 gün kala ve gün geçince) — önerilen', mod === 'evet') +
+      secenek('haftalik', 'Haftada bir (her Pazartesi, borcu olana)', mod === 'haftalik') +
+      secenek('gunluk', 'Her gün (borcu olana)', mod === 'gunluk') +
+      secenek('hayir', 'Kapalı (otomatik hatırlatma yok)', mod === 'hayir') +
+      '      </select></div>' +
+      '      <div class="form-group"><label>Gönderim saati</label><select name="BILDIRIM_SAAT" class="input-select">' + saatler + '</select></div>' +
+      '    </div>' +
+      '    <div class="form-row">' +
+      '      <div class="form-group"><label>Yeni duyuru, teşekkür ve anket eklenince herkese bildirim</label><select name="BILDIRIM_DUYURU" class="input-select">' +
+      secenek('evet', 'Açık — eklendiği anda gider', duyuru) +
+      secenek('hayir', 'Kapalı', !duyuru) +
+      '      </select></div>' +
+      '    </div>' +
+      '    <p class="muted small-txt" style="margin:0 0 10px;">Hatırlatma kapalı değilse, yeni ayın aidatı açıldığında herkese bir kez "aidat açıldı" bildirimi de gider. Bildirimlerde borç tutarı yazmaz.</p>' +
+      '    <button type="submit" class="btn btn-primary btn-sm">Bildirim Ayarlarını Kaydet</button>' +
+      '  </form>' +
+      '</div>'
+    );
+  }
+
   function renderThemeAndNotificationsTab(dash) {
     const st = dash.settings || {};
     const curTheme = st.TEMA_KODU || 'bogaz_lacivert';
@@ -1329,6 +1366,8 @@ window.UiAdmin = (function () {
       '    <button type="submit" class="btn btn-outline btn-sm">Özel Logo Yükle ve Aktifleştir</button>' +
       '  </form>' +
       '</div>' +
+
+      renderBildirimAyarlari(st) +
 
       '<div class="card">' +
       '  <div class="card-header"><div><h3>3. Aidat Otomasyonu & Uygulama Adresi</h3><p class="muted small-txt">Faturalar her ay elle girilir; aidat kendiliğinden açılabilir.</p></div></div>' +
