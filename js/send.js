@@ -317,7 +317,7 @@ var Gonder = (function () {
   }
 
   // ---------------- UYGULAMA BİLDİRİMİ ----------------
-  // Bildirimde borç tutarı yazmaz; aynı daireye günde bir hatırlatma bildirimi gider (sunucu denetler).
+  // Bildirimde borç tutarı yazmaz. Bugün bildirim gidenlere yeniden göndermeden önce ayrıca sorulur.
   function pushCard(sel) {
     var b = pushInfo();
     if (!b) return '';
@@ -327,7 +327,7 @@ var Gonder = (function () {
     st.scope = 'tum';
     var allDebt = rows();
     st.scope = scope;
-    var allPush = allDebt.filter(function (r) { return r.push && r.gunB !== 0; });
+    var allPush = allDebt.filter(function (r) { return r.push; });
     var off = allDebt.length - allDebt.filter(function (r) { return r.push; }).length;
     return '<div class="gq-push">' +
       '<button class="btn btn-primary btn-block gq-send" ' + (selPush.length && !st.busy ? '' : 'disabled') + ' onclick="Gonder.pushSelected()">' +
@@ -346,25 +346,45 @@ var Gonder = (function () {
   function sendPush(nos, label) {
     if (st.busy) return;
     var hepsi = !nos;
-    var soru = hepsi ? 'Borcu olan ve bildirimi açık TÜM dairelere hatırlatma bildirimi gönderilsin mi?\n\n(Ödeme bildirip onay bekleyenlere ve bugün bildirim gidenlere gitmez.)'
+    var soru = hepsi ? 'Borcu olan ve bildirimi açık TÜM dairelere hatırlatma bildirimi gönderilsin mi?\n\n(Ödeme bildirip onay bekleyenlere gitmez. Bugün bildirim gönderilmiş daire varsa ayrıca sorulur.)'
       : label + ' bildirim gönderilsin mi?';
     if (!window.confirm(soru)) return;
     st.busy = true; App.rerender();
     var metin = String(st.pushText || '').trim();
-    Api.call('admin_push_remind', { staff_token: token(), daireler: nos || [], kapsam: 'tum', metin: metin && metin !== PUSH_METIN ? metin : '' })
+    var ozel = metin && metin !== PUSH_METIN ? metin : '';
+    var istek = function (daireler, tekrar) {
+      return Api.call('admin_push_remind', { staff_token: token(), daireler: daireler, kapsam: 'tum', metin: ozel, tekrar: tekrar });
+    };
+    var toplam = { gonderilen: [], cihazsiz: [], bekleyen: [], bugun_gitti: [] };
+    istek(nos || [], false)
       .then(function (res) {
+        ['gonderilen', 'cihazsiz', 'bekleyen'].forEach(function (k) { toplam[k] = res[k] || []; });
+        var tekrar = res.bugun_gitti || [];
+        if (!tekrar.length) return null;
+        // İkinci onay: bugün bildirim gönderilmiş dairelere yeniden gitsin mi?
+        st.busy = false; App.rerender();
+        var evet = window.confirm('Bugün bildirim gönderilmiş ' + tekrar.length + ' daire var (Daire ' + tekrar.join(', ') + ').\n\nOnlara da tekrar iletilsin mi?');
+        if (!evet) { toplam.bugun_gitti = tekrar; return null; }
+        st.busy = true; App.rerender();
+        return istek(tekrar, true).then(function (r2) {
+          toplam.gonderilen = toplam.gonderilen.concat(r2.gonderilen || []);
+          toplam.cihazsiz = toplam.cihazsiz.concat(r2.cihazsiz || []);
+        });
+      })
+      .then(function () {
+        var res = toplam;
         st.busy = false;
-        (res.gonderilen || []).forEach(function (no) { mark(no, 'bildirim'); st.off['borc' + no] = true; });
+        res.gonderilen.forEach(function (no) { mark(no, 'bildirim'); st.off['borc' + no] = true; });
         Api.clearCache();
         var notlar = [];
-        if ((res.bugun_gitti || []).length) notlar.push(res.bugun_gitti.length + ' daireye bugün zaten gitmişti');
-        if ((res.cihazsiz || []).length) notlar.push(res.cihazsiz.length + ' dairenin bildirimi kapalı');
-        if ((res.bekleyen || []).length) notlar.push(res.bekleyen.length + ' daire ödeme bildirdi, onay bekliyor');
-        var n = (res.gonderilen || []).length;
+        if (res.bugun_gitti.length) notlar.push(res.bugun_gitti.length + ' daireye bugün zaten gittiği için tekrar gönderilmedi');
+        if (res.cihazsiz.length) notlar.push(res.cihazsiz.length + ' dairenin bildirimi kapalı');
+        if (res.bekleyen.length) notlar.push(res.bekleyen.length + ' daire ödeme bildirdi, onay bekliyor');
+        var n = res.gonderilen.length;
         Gonder.modal(n ? 'Bildirim gönderildi' : 'Bildirim gönderilmedi',
           '<p><strong>' + n + ' daireye</strong> hatırlatma bildirimi gönderildi.' + (n ? '<br><span class="muted small-txt">Daire ' + res.gonderilen.join(', ') + '</span>' : '') + '</p>' +
           (notlar.length ? '<p class="muted small-txt">' + esc(notlar.join(' · ')) + '.</p>' : '') +
-          ((res.cihazsiz || []).length ? '<p class="small-txt">Bildirimi kapalı dairelere listeden <strong>WhatsApp ile Hatırlat</strong> düğmesiyle ulaşabilirsiniz.</p>' : '') +
+          (res.cihazsiz.length ? '<p class="small-txt">Bildirimi kapalı dairelere listeden <strong>WhatsApp ile Hatırlat</strong> düğmesiyle ulaşabilirsiniz.</p>' : '') +
           '<button class="btn btn-primary btn-block" onclick="Gonder.close()">Tamam</button>');
         App.rerender();
       })
