@@ -11,7 +11,7 @@ button{font:inherit;font-weight:700;cursor:pointer;border-radius:14px;border:2px
 .sec{display:block;width:100%;margin:10px 0;padding:17px;text-align:left}
 .sayac{font-weight:700;color:#b96d26}
 .metin{font-size:1.2rem;margin:8px 0 12px;min-height:5.8em}
-.tel{position:relative;width:100%;max-width:340px;margin:0 auto;border:6px solid #12243a;border-radius:24px;overflow:hidden;background:#fff}
+.tel{position:relative;width:100%;max-width:clamp(220px,calc((100vh - 290px) * 390 / 700),340px);margin:0 auto;border:6px solid #12243a;border-radius:24px;overflow:hidden;background:#fff}
 .tel img{display:block;width:100%;height:auto;aspect-ratio:390/700}
 .hedef{position:absolute;padding:0;background:transparent;border:4px solid #e0761b;border-radius:12px;animation:yan 1.2s infinite;scroll-margin:12px 0 110px}
 @keyframes yan{50%{box-shadow:0 0 0 9px #e0761b66}}
@@ -124,6 +124,7 @@ function ekran(s) {
     '<p class="not">Uygulamanın gerçek ekranı; isim ve tutarlar örnektir.<br>Turuncu çerçeveye dokunun.</p>';
 }
 function ciz() {
+  setTimeout(function () { var h = document.querySelector('.hedef'); if (h) h.scrollIntoView({ block: 'nearest' }); }, 60);
   if (window.speechSynthesis) speechSynthesis.cancel();
   scrollTo(0, 0);
   if (!is) {
