@@ -63,9 +63,12 @@ window.App = (function () {
       e.preventDefault();
       state.deferredInstallPrompt = e;
       showInstallBanner();
+      // Zorunlu "ana ekrana ekle" penceresi tek dokunuşluk düğmeye geçsin.
+      if (document.getElementById('push-modal')) render();
     });
     window.addEventListener('appinstalled', function () {
       localStorage.setItem(PWA_INSTALLED_KEY, '1');
+      if (document.getElementById('push-modal')) setTimeout(render, 0);
       const el = document.getElementById('android-install-banner');
       if (el) el.classList.add('hidden');
       trackDeviceUsage('install');

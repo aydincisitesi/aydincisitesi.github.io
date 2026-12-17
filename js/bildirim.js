@@ -30,11 +30,30 @@ window.Bildirim = (function () {
     return s ? String(s.id || s.ad_soyad || '') : '';
   }
 
-  /** Bu telefonun bildirim durumu. */
+  /** Uygulama bu telefonda yüklü mü (yükleme sırasında konan işaret veya tarayıcının kendi bilgisi). */
+  function yuklu() {
+    return durum.yuklu || localStorage.getItem('aydinci_pwa_installed_v6') === '1';
+  }
+  if (navigator.getInstalledRelatedApps) {
+    navigator.getInstalledRelatedApps().then(function (liste) {
+      if (liste && liste.length) { durum.yuklu = true; if (window.App && App.rerender) App.rerender(); }
+    }).catch(function () {});
+  }
+
+  /** Bu telefonun durumu. Telefonda önce ana ekrana ekleme, sonra bildirim izni istenir. */
   function ortam() {
-    const ios = Utils.detectOS() === 'ios';
+    const os = Utils.detectOS();
+    if (!App.isStandaloneMode() && !durum.tarayicida) {
+      if (os === 'ios') return 'ios_ekle';
+      if (os === 'android') return 'android_ekle';
+    }
+    return izinDurumu();
+  }
+
+  /** Yalnızca bildirim izninin durumu (ana ekran adımı hariç). */
+  function izinDurumu() {
     const destek = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-    if (ios && !App.isStandaloneMode()) return 'ios_ekle';
+    if (Utils.detectOS() === 'ios' && !App.isStandaloneMode()) return 'ios_ekle';
     if (!destek) return 'desteksiz';
     if (Notification.permission === 'denied') return 'reddedildi';
     if (Notification.permission === 'granted') return 'izinli';
@@ -48,7 +67,7 @@ window.Bildirim = (function () {
 
   function yetkiliKayitli(st) {
     const k = kayit();
-    return Boolean(k.fcm) && Boolean(k.y) && k.y === yetkiliAnahtari(st) && ortam() === 'izinli';
+    return Boolean(k.fcm) && Boolean(k.y) && k.y === yetkiliAnahtari(st) && izinDurumu() === 'izinli';
   }
 
   let sdkSozu = null;
@@ -135,7 +154,7 @@ window.Bildirim = (function () {
   function gunlukYenile(st) {
     if (durum.gunlukDenendi || durum.calisiyor || !acik()) return;
     const k = kayit();
-    if (!k.fcm || k.gun === Utils.todayStr() || ortam() !== 'izinli') return;
+    if (!k.fcm || k.gun === Utils.todayStr() || izinDurumu() !== 'izinli') return;
     if (!st.residentData && !st.adminData) return;
     durum.gunlukDenendi = true;
     setTimeout(function () { kaydet(true).then(function () { durum.hata = ''; }); }, 4000);
@@ -152,17 +171,29 @@ window.Bildirim = (function () {
   function icerik(e, yetkili) {
     const bilgi = '<p class="small-txt">Aidat hatırlatması, ödeme onayı, arıza yanıtı ve bina duyuruları telefonunuza bildirim olarak gelsin. <strong>Devam etmek için bildirimleri açın.</strong></p>';
     const not = '<p class="muted small-txt" style="margin-top:10px;">Bildirim için telefonunuza özel bir anahtar saklanır; yalnızca bina bildirimleri için kullanılır.</p>';
-    const androidEkle = (Utils.detectOS() === 'android' && App.state.deferredInstallPrompt)
-      ? '<button type="button" class="btn btn-outline btn-block" style="margin-top:8px;" onclick="App.triggerAndroidInstall()">Ana Ekrana da Ekle (önerilir)</button>' : '';
+    const ekleBilgi = '<p class="small-txt">Aidat hatırlatması, ödeme onayı ve duyuruların telefonunuza bildirim olarak gelmesi için <strong>uygulamayı ana ekrana ekleyip oradan açın.</strong> Bu adım bir kez yapılır.</p>';
+    const uyari = function (metin) {
+      return '<div class="inapp-warning-box" style="margin:10px 0;">' + Utils.icon('warning', 'ico-sm') + '<div>' + metin + '</div></div>';
+    };
     let govde = '';
 
     if (durum.calisiyor) {
       govde = '<p class="small-txt" style="text-align:center;padding:14px 0;">Bildirimler açılıyor, lütfen bekleyin…</p>';
     } else if (e === 'ios_ekle') {
-      govde = bilgi +
-        '<div class="inapp-warning-box" style="margin:10px 0;">' + Utils.icon('warning', 'ico-sm') +
-        '<div>iPhone\'da bildirim alabilmek için uygulamayı önce <strong>ana ekrana eklemelisiniz</strong>. Ekledikten sonra uygulamayı <strong>ana ekrandaki simgeden</strong> açın ve daire girişinizi bir kez daha yapın.</div></div>' +
+      govde = ekleBilgi +
+        uyari('Ana ekrana ekledikten sonra uygulamayı <strong>ana ekrandaki simgeden</strong> açın ve daire girişinizi bir kez daha yapın.') +
         '<button type="button" class="btn btn-primary btn-lg btn-block" onclick="App.openInstallGuideModal(\'ios\')">Ana Ekrana Nasıl Eklerim?</button>';
+    } else if (e === 'android_ekle' && yuklu()) {
+      govde = '<p class="small-txt"><strong>Uygulama telefonunuzda yüklü.</strong> Bu sayfayı kapatın ve ana ekrandaki <strong>Aydıncı Sitesi</strong> simgesine dokunarak açın. Girişiniz hazır olacak.</p>' +
+        '<button type="button" class="btn btn-outline btn-block" style="margin-top:8px;" onclick="Bildirim.yenidenYukle()">Simgeyi bulamıyorum, yeniden ekle</button>';
+    } else if (e === 'android_ekle' && App.state.deferredInstallPrompt) {
+      govde = ekleBilgi +
+        '<button type="button" class="btn btn-primary btn-lg btn-block" onclick="App.triggerAndroidInstall()">Ana Ekrana Ekle</button>' +
+        '<p class="muted small-txt" style="text-align:center;margin-top:8px;">Açılan pencerede <strong>Yükle</strong>\'ye dokunun, sonra ana ekrandaki simgeden açın.</p>';
+    } else if (e === 'android_ekle') {
+      govde = ekleBilgi +
+        uyari('<strong>Chrome</strong>\'da sağ üstteki <strong>⋮</strong> menüsüne dokunun ve <strong>Uygulamayı yükle</strong> ya da <strong>Ana ekrana ekle</strong>\'yi seçin. Sonra ana ekrandaki simgeden açın.<br>Sayfayı WhatsApp içinden açtıysanız önce ⋮ › <strong>Chrome\'da aç</strong>\'a dokunun.') +
+        '<button type="button" class="btn btn-outline btn-block" style="margin-top:4px;" onclick="Bildirim.tarayicidaDevam()">Ekleyemiyorum, tarayıcıda devam et</button>';
     } else if (e === 'reddedildi') {
       govde = bilgi +
         '<div class="inapp-warning-box" style="margin:10px 0;">' + Utils.icon('warning', 'ico-sm') +
@@ -183,14 +214,25 @@ window.Bildirim = (function () {
         (durum.hata ? 'Tekrar Dene' : 'Bildirimlere İzin Ver') + '</button>' +
         (e === 'sor' ? '<p class="muted small-txt" style="text-align:center;margin-top:8px;">Açılan küçük pencerede <strong>İzin Ver</strong>\'e dokunun.</p>' : '') +
         // Bildirim servisi aksarsa sakin içeride kilitli kalmasın.
-        ((durum.hataSayisi || 0) >= 2 ? '<button type="button" class="btn btn-outline btn-block" style="margin-top:8px;" onclick="Bildirim.atla()">Şimdilik Bildirimsiz Devam Et</button>' : '') +
-        androidEkle;
+        ((durum.hataSayisi || 0) >= 2 ? '<button type="button" class="btn btn-outline btn-block" style="margin-top:8px;" onclick="Bildirim.atla()">Şimdilik Bildirimsiz Devam Et</button>' : '');
     }
+    const ekleAdimi = e === 'ios_ekle' || e === 'android_ekle';
     const alt = durum.calisiyor ? '' :
-      '<button type="button" class="btn btn-ghost btn-block" style="margin-top:8px;" onclick="' +
+      '<button type="button" class="btn btn-outline btn-block" style="margin-top:8px;" onclick="' +
       (yetkili ? 'Bildirim.atla()">Sonra (yetkili)' : 'App.logoutResident()">Çıkış') + '</button>';
-    return '<div class="modal-card"><div class="modal-header"><h3>Bildirimleri Açın</h3></div><div class="modal-body">' + govde + (durum.calisiyor ? '' : not) + alt + '</div></div>';
+    return '<div class="modal-card"><div class="modal-header"><h3>' + (ekleAdimi ? 'Uygulamayı Ana Ekrana Ekleyin' : 'Bildirimleri Açın') + '</h3></div><div class="modal-body">' +
+      govde + (durum.calisiyor || ekleAdimi ? '' : not) + alt + '</div></div>';
   }
+
+  /** Yükleme işareti kaldıysa (uygulama silinmiş olabilir) yeniden ekleme adımına döner. */
+  function yenidenYukle() {
+    durum.yuklu = false;
+    localStorage.removeItem('aydinci_pwa_installed_v6');
+    App.rerender();
+  }
+
+  /** Android'de tarayıcı yükleme sunmuyorsa: bildirimler Chrome'da da çalıştığı için izin adımına geçilir. */
+  function tarayicidaDevam() { durum.tarayicida = true; App.rerender(); }
 
   /** App.render() her çalıştığında çağrılır: zorunlu bildirim adımını gösterir/kaldırır. */
   function update(st, kvkkBekliyor) {
@@ -222,7 +264,7 @@ window.Bildirim = (function () {
   function adminKutu(dash) {
     if (!acik()) return '';
     const b = dash.bildirim || {};
-    const e = ortam();
+    const e = izinDurumu();
     const benim = yetkiliKayitli(App.state);
     const sayi = b.daire_sayisi !== undefined ? '<span class="badge badge-neutral">' + Number(b.daire_sayisi) + ' daire bildirime açık</span>' : '';
     const sunucu = b.hazir === false ? '<div class="muted small-txt" style="margin-top:4px;">Sunucu tarafı kurulmadı: bildirimler henüz gönderilmiyor.</div>' : '';
@@ -244,7 +286,7 @@ window.Bildirim = (function () {
       (durum.hata && !st().residentData ? '<div class="text-danger small-txt">' + Utils.escapeHtml(durum.hata) + '</div>' : '') + sunucu +
       '</div><div class="btn-group">' + sag +
       (dash.staff && (dash.staff.rol === 'sahip' || (dash.staff.yetkiler || {}).kurulum_tema)
-        ? '<button class="btn btn-ghost btn-sm" onclick="App.setAdminSubTab(\'gorunum_bildirim\')">Bildirim Ayarları</button>' : '') +
+        ? '<button class="btn btn-outline btn-sm" onclick="App.setAdminSubTab(\'gorunum_bildirim\')">Bildirim Ayarları</button>' : '') +
       '</div></div></div>';
   }
 
@@ -268,5 +310,5 @@ window.Bildirim = (function () {
     } catch (e) {}
   }
 
-  return { acik, update, kaydet, izinIste, atla, cikis, adminKutu, deneme, rozet };
+  return { acik, update, kaydet, izinIste, atla, cikis, adminKutu, deneme, rozet, yenidenYukle, tarayicidaDevam };
 })();
