@@ -1033,9 +1033,9 @@ window.UiPublic = (function () {
     }
 
     const stepLabels = [
-      'Safari\'nin alt çubuğundaki Paylaş (↑) simgesine dokunun.',
-      'Açılan menüyü hafifçe yukarı kaydırıp "Ana Ekrana Ekle (+)" seçeneğine basın.',
-      'Sağ üstteki mavi "Ekle" düğmesine dokunun; uygulama simgesi ana ekranınıza yerleşir.'
+      'Safari\'nin alt çubuğundaki Paylaş (↑) simgesine dokunun. Paylaş simgesi görünmüyorsa önce sağ alttaki ••• düğmesine, sonra Paylaş\'a basın.',
+      'Açılan menüyü hafifçe yukarı kaydırıp "Ana Ekrana Ekle (+)" seçeneğine basın. Görünmüyorsa "Daha Fazla" satırına bakın.',
+      'Sağ üstteki mavi "Ekle" düğmesine dokunun ("Web Uygulaması Olarak Aç" seçeneği varsa açık kalsın); simge ana ekranınıza yerleşir. Bildirimler için uygulamayı bu simgeden açın.'
     ];
 
     return (

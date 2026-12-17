@@ -6,6 +6,7 @@ window.App = (function () {
   const DEVICE_ID_KEY = 'aydinci_device_id_v6';
   const PWA_INSTALLED_KEY = 'aydinci_pwa_installed_v6';
   const SETUP_STEP1_KEY = 'aydinci_setup_s1_v81';
+  const SEKMELER = ['ozet', 'dairem', 'faturalar', 'odemeler', 'pano', 'takvim', 'planlar', 'rehber', 'yonetim'];
 
   const state = {
     tab: 'ozet',
@@ -47,6 +48,14 @@ window.App = (function () {
     // Service Worker kaydı
     if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
       navigator.serviceWorker.register('./sw.js').catch(function () {});
+      // Bildirime dokunulduğunda uygulama zaten açıksa ilgili sayfaya geçilir.
+      navigator.serviceWorker.addEventListener('message', function (e) {
+        if (!e.data || e.data.tip !== 'git') return;
+        try {
+          const hedef = new URL(e.data.url).searchParams.get('sekme');
+          if (hedef && SEKMELER.indexOf(hedef) !== -1) switchTab(hedef);
+        } catch (err) {}
+      });
     }
 
     // Android PWA kurulum yakalayıcı + kurulum loglama
@@ -76,6 +85,11 @@ window.App = (function () {
     const staffTokenParam = params.get('st');
     const apiParam = params.get('api');
     const fromCard = params.get('kart') === '1';
+    const sekmeParam = params.get('sekme');
+    if (sekmeParam && SEKMELER.indexOf(sekmeParam) !== -1) {
+      state.tab = sekmeParam;
+      cleanUrl();
+    }
     if (apiParam && apiParam.startsWith('https://script.google.com/')) {
       Api.setApiOverride(apiParam);
       cleanUrl();
@@ -330,7 +344,7 @@ window.App = (function () {
       '<p class="small-txt">Devam etmek için aydınlatma metnini onaylayıp cep telefonunuzu yazın. Bu bilgiler bir kez istenir.</p>' +
       '<div class="bildir-metin small-txt"><strong>KVKK Aydınlatma Metni</strong>\nAd soyad, daire numarası, telefon ve aidat/ödeme bilgileriniz ' +
       Utils.escapeHtml((state.publicData && state.publicData.settings && state.publicData.settings.yonetici_ad) || 'bina yönetimi') +
-      ' tarafından bina gelir-gider takibi, bakım işleri ve size bilgi vermek amacıyla işlenir. Telefonunuzu yalnızca yetkili yönetim görür; diğer sakinlerle ve üçüncü kişilerle paylaşılmaz. Bilgilerinizin düzeltilmesini veya silinmesini yönetimden isteyebilirsiniz.</div>' +
+      ' tarafından bina gelir-gider takibi, bakım işleri ve size bilgi vermek amacıyla işlenir. Size bildirim gönderebilmek için telefonunuzun bildirim anahtarı da saklanır. Telefonunuzu yalnızca yetkili yönetim görür; diğer sakinlerle ve üçüncü kişilerle paylaşılmaz. Bilgilerinizin düzeltilmesini veya silinmesini yönetimden isteyebilirsiniz.</div>' +
       '<label class="onay-satir"><input type="checkbox" name="onay" required> <span>Okudum, onaylıyorum.</span></label>' +
       '<div class="form-group"><label>Cep Telefonunuz</label><input name="telefon" type="tel" inputmode="numeric" autocomplete="tel" class="input-text" placeholder="05XX XXX XX XX" required value="' + Utils.escapeHtml(d.telefon || '') + '"></div>' +
       '<button type="submit" class="btn btn-primary btn-block">Kaydet ve Devam Et</button>' +
@@ -369,6 +383,7 @@ window.App = (function () {
     updateNotificationBadge();
     updateIdentity();
     updateOnboarding();
+    if (window.Bildirim) Bildirim.update(state, needsOnboarding() && !state.onboardSkipped);
     updateGuideButton();
     const root = document.getElementById('app-root');
     if (!root) return;
@@ -511,6 +526,7 @@ window.App = (function () {
   }
 
   function logoutResident() {
+    if (window.Bildirim) Bildirim.cikis('daire');
     localStorage.removeItem(RES_TOKEN_KEY);
     state.residentData = null;
     Utils.toast('Daire oturumu kapatıldı.');
@@ -633,6 +649,7 @@ window.App = (function () {
   }
 
   function logoutStaff() {
+    if (window.Bildirim) Bildirim.cikis('yetkili');
     localStorage.removeItem(STAFF_TOKEN_KEY);
     state.adminData = null;
     state.adminSubTab = null;
@@ -1205,6 +1222,7 @@ window.App = (function () {
     } else {
       badge.classList.add('hidden');
     }
+    if (window.Bildirim) Bildirim.rozet(unread);
   }
 
   function openNotificationsModal() {
@@ -1760,6 +1778,11 @@ window.App = (function () {
 
 
   function openInstallGuideModal(forcedOs) {
+    // Android'de tarayıcı izin veriyorsa ara pencere olmadan doğrudan "Yükle" penceresi açılır (tek dokunuş).
+    if (!forcedOs && Utils.detectOS() === 'android' && state.deferredInstallPrompt) {
+      triggerAndroidInstall();
+      return;
+    }
     if (forcedOs) state.installGuideOs = forcedOs;
     else state.installGuideOs = (Utils.detectOS() === 'android') ? 'android' : 'ios';
     state.iosGuideStep = 1;

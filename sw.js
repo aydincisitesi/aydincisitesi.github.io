@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aydinci-pwa-v9.8.0-canli';
+const CACHE_NAME = 'aydinci-pwa-v9.9.0-canli';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -19,6 +19,7 @@ const STATIC_ASSETS = [
   './js/send.js',
   './js/bugun.js',
   './js/bildir.js',
+  './js/bildirim.js',
   './js/app.js'
 ];
 
@@ -72,6 +73,47 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => cached);
       return cached || fetchPromise;
+    })
+  );
+});
+
+// ---------------- TELEFON BİLDİRİMLERİ ----------------
+// Firebase'den gelen mesaj { data: { title, body, url, tag } } biçimindedir.
+// iPhone, gelen her mesajda bildirim gösterilmesini şart koşar; bu yüzden her zaman gösterilir.
+self.addEventListener('push', (event) => {
+  let j = {};
+  try { j = event.data ? event.data.json() : {}; } catch (e) {
+    j = { data: { body: event.data ? event.data.text() : '' } };
+  }
+  const d = j.data || {};
+  const n = j.notification || {};
+  const title = d.title || n.title || 'Aydıncı Sitesi';
+  const options = {
+    body: d.body || n.body || '',
+    icon: './icon-192.png',
+    data: { url: d.url || './' },
+    lang: 'tr',
+    vibrate: [120, 60, 120]
+  };
+  if (d.tag) { options.tag = d.tag; options.renotify = true; }
+  event.waitUntil(Promise.all([
+    self.registration.showNotification(title, options),
+    (self.navigator && self.navigator.setAppBadge) ? self.navigator.setAppBadge().catch(() => {}) : Promise.resolve()
+  ]));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || './', self.registration.scope).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if (c.url.startsWith(self.registration.scope) && 'focus' in c) {
+          c.postMessage({ tip: 'git', url: target });
+          return c.focus();
+        }
+      }
+      return self.clients.openWindow(target);
     })
   );
 });

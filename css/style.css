@@ -1205,5 +1205,7 @@ details.card summary { cursor: pointer; min-height: 32px; }
 .kimlik small { font-size: .72rem; opacity: .85; }
 @media (max-width: 700px) { .kimlik { order: 0; margin-left: 0; max-width: 55%; } }
 .modal-backdrop.zorunlu { z-index: 2500; }
+/* Bildirim adımındaki "Ana ekrana nasıl eklerim?" rehberi zorunlu pencerenin üstünde açılır. */
+#install-guide-modal.open { z-index: 2600; }
 .onay-satir { display: flex; gap: 10px; align-items: center; margin: 4px 0 12px; }
 .onay-satir input { width: 22px; height: 22px; flex: none; }

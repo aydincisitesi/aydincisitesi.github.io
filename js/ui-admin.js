@@ -384,6 +384,7 @@ window.UiAdmin = (function () {
         '  <div class="btn-group"><button class="btn btn-outline btn-sm" onclick="App.refreshAdmin()">Yenile</button><button class="btn btn-outline btn-sm" onclick="App.logoutStaff()">Çıkış</button></div>' +
         '</div>' +
         shareStrip +
+        (window.Bildirim ? Bildirim.adminKutu(dash) : '') +
         Bugun.render(dash) +
         (freqCards.length ? '<h3 class="group-heading" style="margin-top:8px;">Sık Kullanılan İşlemler</h3>' + renderCardsGrid(freqCards, true) : '') +
         (otherCards.length ? '<h3 class="group-heading">Diğer Yönetim Araçları</h3>' + renderCardsGrid(otherCards, false) : '') +

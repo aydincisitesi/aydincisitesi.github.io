@@ -17,6 +17,16 @@ window.APP_CONFIG = {
   // Canlı sitede QR kod linklerinin üretileceği temel adres (boşsa mevcut adres alınır)
   PUBLIC_BASE_URL: '',
 
+  // Telefon bildirimleri (Firebase, ücretsiz). Firebase konsolundaki web uygulaması
+  // ayarlarından kopyalanır; bu değerler gizli değildir. Boşsa bildirim adımı hiç görünmez.
+  FIREBASE: {
+    apiKey: 'AIzaSyCRcHPhckvMgR81KaXllpd3Q_AfT_6ijl8',
+    projectId: 'aydinci-sitesi',
+    messagingSenderId: '10244327701',
+    appId: '1:10244327701:web:22d534d2ccf95a9511011c',
+    vapidKey: 'BIk6BjxqdjjRbQhpTainAcwWrWT94o17a8hPGSr0Tpx6PvgWUNKGRXHkArSkHtETtQevnpuusKayH7N1FjVlL6g'
+  },
+
   // Önbellek süresi (dakika) - Hızlı açılış için
   CACHE_TTL_MINUTES: 5,
 

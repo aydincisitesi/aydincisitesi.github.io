@@ -1320,6 +1320,15 @@ let anahtar = '';
       return Object.assign({ exportDate: new Date().toISOString() }, db);
     }
 
+    if (action === 'push_register') {
+      const d = p.token ? db.apartments.find(function (x) { return x.token === p.token || x.ev_sahibi_token === p.token; }) : null;
+      const s = p.staff_token ? (db.staffList || []).find(function (x) { return x.token === p.staff_token; }) : null;
+      if (!d && !s) throw new Error('Bildirimleri açmak için önce giriş yapın.');
+      return { kayitli: true, daire: Boolean(d), yetkili: Boolean(s) };
+    }
+    if (action === 'push_unregister') return { silindi: true };
+    if (action === 'admin_test_push') throw new Error('Önizleme modunda bildirim gönderilmez.');
+
     throw new Error('Demo işlem desteklenmiyor: ' + action);
   }
 
