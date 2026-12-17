@@ -388,6 +388,7 @@ window.App = (function () {
     updateOnboarding();
     if (window.Bildirim) Bildirim.update(state, needsOnboarding() && !state.onboardSkipped);
     updateGuideButton();
+    if (window.Deneme) Deneme.update(state);
     const root = document.getElementById('app-root');
     if (!root) return;
 
