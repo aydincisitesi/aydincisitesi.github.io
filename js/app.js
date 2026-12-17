@@ -119,30 +119,51 @@ window.App = (function () {
     const resIstek = resToken ? Api.call('resident_login', { token: resToken }) : null;
     const staffIstek = staffToken ? Api.call('admin_dashboard', { staff_token: staffToken }) : null;
     [resIstek, staffIstek].forEach(function (p) { if (p) p.catch(function () {}); });
+    // Telefonda saklı daire/yönetim verisi varsa ekran beklemeden açılır, güncel veri arkada gelir.
+    const eldeDaire = resToken ? Api.getCachedSession('daire', resToken) : null;
+    const eldeYonetim = staffToken ? Api.getCachedSession('yetkili', staffToken) : null;
+    if (eldeDaire) state.residentData = eldeDaire;
+    if (eldeYonetim) state.adminData = eldeYonetim;
+    const eldenAcildi = Boolean(eldeDaire || eldeYonetim);
+    const bar = document.getElementById('top-loader');
+    if (eldenAcildi && bar) bar.classList.add('active');
     await loadPublicData('');
 
     // Kayıtlı oturumları sessizce yükle
+    let degisti = !eldenAcildi;
     const savedResToken = localStorage.getItem(RES_TOKEN_KEY);
     if (savedResToken) {
       try {
-        state.residentData = await (savedResToken === resToken && resIstek ? resIstek : Api.call('resident_login', { token: savedResToken }));
+        const veri = await (savedResToken === resToken && resIstek ? resIstek : Api.call('resident_login', { token: savedResToken }));
+        if (!eldeDaire || JSON.stringify(veri) !== JSON.stringify(eldeDaire)) degisti = true;
+        state.residentData = veri;
       } catch (e) {
         if (e.network) Utils.toast(e.message, 'error');
-        else { localStorage.removeItem(RES_TOKEN_KEY); Utils.toast('Giriş linkiniz artık geçerli değil. Yöneticiden yenisini isteyin.', 'error'); }
+        else {
+          localStorage.removeItem(RES_TOKEN_KEY); Api.forgetSession('daire'); state.residentData = null; degisti = true;
+          Utils.toast('Giriş linkiniz artık geçerli değil. Yöneticiden yenisini isteyin.', 'error');
+        }
       }
     }
     const savedStaffToken = localStorage.getItem(STAFF_TOKEN_KEY);
     if (savedStaffToken) {
       try {
-        state.adminData = await (savedStaffToken === staffToken && staffIstek ? staffIstek : Api.call('admin_dashboard', { staff_token: savedStaffToken }));
+        const veri = await (savedStaffToken === staffToken && staffIstek ? staffIstek : Api.call('admin_dashboard', { staff_token: savedStaffToken }));
+        if (!eldeYonetim || JSON.stringify(veri) !== JSON.stringify(eldeYonetim)) degisti = true;
+        state.adminData = veri;
       } catch (e) {
-        if (!e.network) localStorage.removeItem(STAFF_TOKEN_KEY);
-    localStorage.removeItem(SETUP_STEP1_KEY);
-    localStorage.removeItem(PWA_INSTALLED_KEY);
+        if (!e.network) {
+          localStorage.removeItem(STAFF_TOKEN_KEY); Api.forgetSession('yetkili'); state.adminData = null; degisti = true;
+          localStorage.removeItem(SETUP_STEP1_KEY);
+          localStorage.removeItem(PWA_INSTALLED_KEY);
+        }
       }
     }
+    if (bar && !state.loading) bar.classList.remove('active');
 
-    render();
+    // Eldeki veri gösterildiyse yalnızca değiştiyse ve kullanıcı yazı yazmıyorsa yeniden çizilir.
+    const yaziyor = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if (degisti && !(eldenAcildi && yaziyor)) render();
     updateGuideButton();
     if (fromCard && state.residentData) Gonder.welcome(state.residentData.daire);
     if (!sessionStorage.getItem('aydinci_visit_tracked')) {
@@ -239,7 +260,8 @@ window.App = (function () {
     if (bar) bar.classList.toggle('active', flag);
   }
 
-  async function loadPublicData(donem, skipCache) {
+  // sessiz: bekleme göstergesini çağıran yönetir (başka istekle birlikte yenilenirken).
+  async function loadPublicData(donem, skipCache, sessiz) {
     let eldeki = null; // önbellekten gösterilen veri
     if (!skipCache) {
       const cached = Api.getCachedPublic(donem);
@@ -252,7 +274,7 @@ window.App = (function () {
       }
     }
     // Eldeki veri gösteriliyorsa ekran "bekleyin" ile kapatılmaz, yenileme arkada yapılır.
-    if (!eldeki) setLoading(true);
+    if (!eldeki && !sessiz) setLoading(true);
     let degisti = true;
     try {
       const data = await Api.call('public_data', { donem: donem || '' });
@@ -271,7 +293,7 @@ window.App = (function () {
       state.loadError = true;
       Utils.toast(err.message || 'Veriler yüklenemedi.', 'error');
     } finally {
-      if (!eldeki) setLoading(false);
+      if (!eldeki && !sessiz) setLoading(false);
       const yaziyor = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
       if (!eldeki || (degisti && !yaziyor)) render();
     }
@@ -532,6 +554,7 @@ window.App = (function () {
   function logoutResident() {
     if (window.Bildirim) Bildirim.cikis('daire');
     localStorage.removeItem(RES_TOKEN_KEY);
+    Api.forgetSession('daire');
     state.residentData = null;
     Utils.toast('Daire oturumu kapatıldı.');
     render();
@@ -621,9 +644,12 @@ window.App = (function () {
         anket_id: anketId,
         secenek_index: secenekIndex
       });
-      state.residentData = await Api.call('resident_login', { token: state.residentData.daire.token });
       Api.clearCache();
-      await loadPublicData(state.activeDonem, true);
+      // İki yenileme birlikte istenir (sırayla beklemek yerine).
+      const daireIstek = Api.call('resident_login', { token: state.residentData.daire.token });
+      const genelIstek = loadPublicData(state.activeDonem, true, true);
+      state.residentData = await daireIstek;
+      await genelIstek;
       Utils.toast('Oyunuz daireniz adına kaydedildi.');
     } catch (err) {
       Utils.toast(err.message, 'error');
@@ -655,6 +681,7 @@ window.App = (function () {
   function logoutStaff() {
     if (window.Bildirim) Bildirim.cikis('yetkili');
     localStorage.removeItem(STAFF_TOKEN_KEY);
+    Api.forgetSession('yetkili');
     state.adminData = null;
     state.adminSubTab = null;
     Gonder.reset();
@@ -673,8 +700,11 @@ window.App = (function () {
     setLoading(true);
     try {
       Api.clearCache();
-      state.adminData = await Api.call('admin_dashboard', { staff_token: token });
-      await loadPublicData(state.activeDonem, true);
+      // İki yenileme birlikte istenir (sırayla beklemek yerine).
+      const yonetimIstek = Api.call('admin_dashboard', { staff_token: token });
+      const genelIstek = loadPublicData(state.activeDonem, true, true);
+      state.adminData = await yonetimIstek;
+      await genelIstek;
     } catch (err) {
       Utils.toast(err.message, 'error');
     } finally {

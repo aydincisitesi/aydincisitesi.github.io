@@ -457,6 +457,7 @@ window.UiAdmin = (function () {
       (ov.atThresholdCount > 0 ? ' · <strong class="text-danger">' + ov.atThresholdCount + ' daire yasal takip eşiğinde (' + ov.threshold + '+ dönem)</strong>' : '') + '</p></div>' +
       '    <div class="btn-group">' +
       '      <button class="btn btn-accent btn-sm" onclick="App.shareGeneralReminder()">WhatsApp Grubuna Genel Hatırlatma</button>' +
+      (Gonder.canSend() && Gonder.pushReady() ? '      <button class="btn btn-warning btn-sm" onclick="Gonder.pushAll()">Tüm Borçlulara Uygulama Bildirimi</button>' : '') +
       '    </div>' +
       '  </div>' +
       (ov.list.length ? (

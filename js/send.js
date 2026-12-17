@@ -4,7 +4,8 @@
  * mesaj hazır açılır, yönetici yalnızca WhatsApp'taki gönder tuşuna basar.
  */
 var Gonder = (function () {
-  var st = { mode: 'borc', scope: 'gecikmis', tone: 'oto', off: {}, queue: null, i: 0, opened: false, result: {}, text: {}, busy: false };
+  var st = { mode: 'borc', scope: 'gecikmis', tone: 'oto', off: {}, queue: null, i: 0, opened: false, result: {}, text: {}, busy: false, pushText: '' };
+  var PUSH_METIN = 'Ödenmemiş aidatınız görünüyor. Ödediyseniz bu bildirimi dikkate almayın.';
   var TEKRAR_GUN = 3;
   var KUYRUK = 'aydinci_gonder_kuyruk_v2';
   var BEKLEYEN_KAYIT = 'aydinci_gonder_kayit_v1';
@@ -55,6 +56,12 @@ var Gonder = (function () {
   function baseUrl() { return String(settings().PWA_URL || Utils.getBaseUrl()).trim().replace(/\/$/, ''); }
   function apt(no) { return (dash().apartments || []).find(function (d) { return Number(d.daire_no) === Number(no); }); }
   function link(tok) { return baseUrl() + '?t=' + encodeURIComponent(tok || ''); }
+  // Uygulama bildirimi: sunucu kuruluysa ve daire bir telefona bildirim kaydı yaptıysa gider.
+  function pushInfo() { return dash().bildirim || null; }
+  function pushReady() { var b = pushInfo(); return Boolean(b && b.hazir); }
+  function hasPush(no) { var b = pushInfo(); return Boolean(b && (b.daireler || []).indexOf(Number(no)) !== -1); }
+  // Bu ekranda bir alıcıya ulaşılabilir mi (WhatsApp numarası veya borç modunda bildirim)?
+  function reachable(r) { return Boolean(r.to || (st.mode === 'borc' && r.push && pushReady())); }
 
   // Cep telefonunu wa.me biçimine çevirir; sabit hat veya eksik numarada boş döner.
   function waPhone(raw) {
@@ -89,7 +96,8 @@ var Gonder = (function () {
     if (sade()) {
       st.mode = 'borc';
       return dash().hatirlat.list.filter(function (d) { return st.scope === 'gecikmis' ? d.gecikmis > 0 : true; }).map(function (d) {
-        return { d: d, no: d.daire_no, to: target(d), gecikmis: d.gecikmis, ay: d.ay, gun: daysSince(d.daire_no, 'borc'), bekleyen: Boolean(d.bekleyen) };
+        return { d: d, no: d.daire_no, to: target(d), gecikmis: d.gecikmis, ay: d.ay, gun: daysSince(d.daire_no, 'borc'), bekleyen: Boolean(d.bekleyen),
+          push: hasPush(d.daire_no), gunB: daysSince(d.daire_no, 'bildirim') };
       });
     }
     var overdue = {};
@@ -101,13 +109,14 @@ var Gonder = (function () {
     }).map(function (d) {
       var o = overdue[d.daire_no];
       return { d: d, no: d.daire_no, to: target(d), gecikmis: o ? o.overdueSum : 0, ay: o ? o.overdueMonths : 0, gun: daysSince(d.daire_no, st.mode),
+        push: hasPush(d.daire_no), gunB: daysSince(d.daire_no, 'bildirim'),
         bekleyen: st.mode === 'borc' && (dash().payments || []).some(function (p) { return Number(p.daire_no) === Number(d.daire_no) && p.durum === 'onay_bekliyor'; }) };
     });
   }
 
   // Yakın zamanda mesaj gidenler kendiliğinden işaretsiz gelir.
   function selected(r) {
-    if (!r.to) return false;
+    if (!reachable(r)) return false;
     var key = st.mode + r.no;
     if (st.off[key] !== undefined) return !st.off[key];
     return !r.bekleyen && !(r.gun !== null && r.gun < TEKRAR_GUN);
@@ -180,13 +189,13 @@ var Gonder = (function () {
       localStorage.setItem(BEKLEYEN_KAYIT, JSON.stringify(list.slice(-100)));
     });
   }
-  function log(no, tur) {
+  function mark(no, tur) {
     var d = dash();
     var book = sade() ? d.hatirlat.mesajlar : (d.lastMessages = d.lastMessages || {});
     book[no] = book[no] || {};
     book[no][tur] = Utils.todayStr();
-    sendLog(no, tur);
   }
+  function log(no, tur) { mark(no, tur); sendLog(no, tur); }
 
   // ---------------- EKRAN ----------------
   function chip(active, label, onclick) {
@@ -248,6 +257,7 @@ var Gonder = (function () {
     if (st.queue) return renderQueue();
     var list = rows();
     var sel = list.filter(selected);
+    var selWa = sel.filter(function (r) { return r.to; });
     var noPhone = list.filter(function (r) { return !r.to; });
     var total = sel.reduce(function (s, r) { return s + Number(r.d.kalan_borc || 0); }, 0);
 
@@ -274,16 +284,19 @@ var Gonder = (function () {
     var items = list.map(function (r) {
       var on = selected(r);
       return '<div class="gq-row">' +
-        '<label class="gq-check"><input type="checkbox" ' + (on ? 'checked' : '') + (r.to ? '' : ' disabled') + ' onchange="Gonder.toggle(' + r.no + ', this.checked)">' +
+        '<label class="gq-check"><input type="checkbox" ' + (on ? 'checked' : '') + (reachable(r) ? '' : ' disabled') + ' onchange="Gonder.toggle(' + r.no + ', this.checked)">' +
         '<span><strong>Daire ' + r.no + '</strong> · ' + esc(r.d.sakin_adi || 'Boş Daire') +
         '<small>' + (st.mode === 'borc' ? Utils.formatTL(r.d.kalan_borc) + (r.ay ? ' · ' + r.ay + ' dönem gecikmiş' : '') + ' · ' : '') +
-        (r.to ? (r.to.owner ? 'ev sahibine gider' : 'telefon kayıtlı') : '<b class="text-danger">telefon yok' + (canPhones() ? '' : ' (yöneticiye bildirin)') + '</b>') +
-        (r.gun !== null ? ' · ' + (r.gun === 0 ? 'bugün' : r.gun + ' gün önce') + ' mesaj gönderildi' : '') +
+        (r.to ? (r.to.owner ? 'ev sahibine gider' : 'telefon kayıtlı') : '<b class="' + (r.push && st.mode === 'borc' ? '' : 'text-danger') + '">telefon yok' + (canPhones() ? '' : ' (yöneticiye bildirin)') + '</b>') +
+        (st.mode === 'borc' && pushReady() ? ' · ' + (r.push ? '<b class="text-success">uygulama bildirimi açık</b>' : 'uygulama bildirimi kapalı') : '') +
+        (r.gun !== null ? ' · ' + (r.gun === 0 ? 'bugün' : r.gun + ' gün önce') + ' WhatsApp mesajı gönderildi' : '') +
+        (st.mode === 'borc' && r.gunB !== null ? ' · ' + (r.gunB === 0 ? 'bugün' : r.gunB + ' gün önce') + ' bildirim gönderildi' : '') +
         (r.bekleyen ? ' · <b>ödeme bildirdi, onay bekliyor</b>' : '') +
         (dup[r.no] ? ' · <b class="text-danger">aynı numara: Daire ' + dup[r.no] + '</b>' : '') + '</small></span></label>' +
         '<div class="btn-group">' +
-        (r.to ? '<button class="btn btn-outline btn-xs" onclick="Gonder.one(' + r.no + ')">Yalnız Bu</button>'
+        (r.to ? '<button class="btn btn-outline btn-xs" onclick="Gonder.one(' + r.no + ')">' + (st.mode === 'borc' && r.push && pushReady() ? 'WhatsApp' : 'Yalnız Bu') + '</button>'
           : (canPhones() ? '<button class="btn btn-outline btn-xs" onclick="App.openEditApartmentModal(' + r.no + ')">Telefon Ekle</button>' : '')) +
+        (st.mode === 'borc' && r.push && pushReady() ? '<button class="btn btn-outline btn-xs" onclick="Gonder.pushOne(' + r.no + ')">Bildirim</button>' : '') +
         '</div></div>';
     }).join('');
 
@@ -295,12 +308,74 @@ var Gonder = (function () {
     return '<div class="card">' + head +
       '<div class="gq-summary"><strong>' + sel.length + ' kişi seçili</strong>' + (st.mode === 'borc' ? ' · toplam ' + Utils.formatTL(total) : '') +
       (noPhone.length ? ' · <span class="text-danger">' + noPhone.length + ' dairede telefon yok</span>' : '') + '</div>' +
-      '<button class="btn btn-accent btn-block gq-send" ' + (sel.length && !st.busy ? '' : 'disabled') + ' onclick="Gonder.start()">' +
-      (st.busy ? 'Güncel liste alınıyor…' : (st.mode === 'borc' ? 'Borç Hatırlat' : 'Şifreleri Gönder') + ' (' + sel.length + ')') + '</button>' +
+      '<button class="btn btn-accent btn-block gq-send" ' + (selWa.length && !st.busy ? '' : 'disabled') + ' onclick="Gonder.start()">' +
+      (st.busy ? 'Güncel liste alınıyor…' : (st.mode === 'borc' ? 'WhatsApp ile Hatırlat' : 'Şifreleri Gönder') + ' (' + selWa.length + ')') + '</button>' +
+      (st.mode === 'borc' ? pushCard(sel) : '') +
       '<div class="btn-group" style="margin:10px 0;"><button class="btn btn-outline btn-xs" onclick="Gonder.all(true)">Hepsini Seç</button><button class="btn btn-outline btn-xs" onclick="Gonder.all(false)">Hiçbirini Seçme</button></div>' +
       (items || '<p class="muted">Bu listede kimse yok.</p>') +
       '</div>' + paste + permCard() + toolsCard();
   }
+
+  // ---------------- UYGULAMA BİLDİRİMİ ----------------
+  // Bildirimde borç tutarı yazmaz; aynı daireye günde bir hatırlatma bildirimi gider (sunucu denetler).
+  function pushCard(sel) {
+    var b = pushInfo();
+    if (!b) return '';
+    if (!b.hazir) return '<p class="muted small-txt" style="margin-top:10px;">Uygulama bildirimi: telefon bildirimleri henüz kurulmadı.</p>';
+    var selPush = sel.filter(function (r) { return r.push; });
+    var scope = st.scope;
+    st.scope = 'tum';
+    var allDebt = rows();
+    st.scope = scope;
+    var allPush = allDebt.filter(function (r) { return r.push && r.gunB !== 0; });
+    var off = allDebt.length - allDebt.filter(function (r) { return r.push; }).length;
+    return '<div class="gq-push">' +
+      '<button class="btn btn-primary btn-block gq-send" ' + (selPush.length && !st.busy ? '' : 'disabled') + ' onclick="Gonder.pushSelected()">' +
+      'Seçililere Uygulama Bildirimi (' + selPush.length + ')</button>' +
+      '<button class="btn btn-warning btn-block gq-send" style="margin-top:8px;" ' + (allPush.length && !st.busy ? '' : 'disabled') + ' onclick="Gonder.pushAll()">' +
+      'Borçluların Tamamına Bildirim Gönder (' + allPush.length + ')</button>' +
+      '<p class="muted small-txt" style="margin:6px 0 0;">Bildirim, uygulamayı telefonuna kurup bildirimi açan dairelere hemen ve ücretsiz gider.' +
+      (off ? ' Bildirimi kapalı <strong>' + off + '</strong> borçlu daireye WhatsApp ile ulaşın.' : '') + '</p>' +
+      '<details style="margin-top:6px;"><summary class="small-txt">Bildirim metnini değiştir</summary>' +
+      '<textarea class="input-text" rows="3" maxlength="200" oninput="Gonder.setPushText(this.value)">' + esc(st.pushText || PUSH_METIN) + '</textarea>' +
+      '<p class="muted small-txt">Başlık: “Aidat hatırlatması”. Kilit ekranında görünür; tutar yazmayın.</p></details></div>';
+  }
+
+  function setPushText(v) { st.pushText = v; }
+
+  function sendPush(nos, label) {
+    if (st.busy) return;
+    var hepsi = !nos;
+    var soru = hepsi ? 'Borcu olan ve bildirimi açık TÜM dairelere hatırlatma bildirimi gönderilsin mi?\n\n(Ödeme bildirip onay bekleyenlere ve bugün bildirim gidenlere gitmez.)'
+      : label + ' bildirim gönderilsin mi?';
+    if (!window.confirm(soru)) return;
+    st.busy = true; App.rerender();
+    var metin = String(st.pushText || '').trim();
+    Api.call('admin_push_remind', { staff_token: token(), daireler: nos || [], kapsam: 'tum', metin: metin && metin !== PUSH_METIN ? metin : '' })
+      .then(function (res) {
+        st.busy = false;
+        (res.gonderilen || []).forEach(function (no) { mark(no, 'bildirim'); st.off['borc' + no] = true; });
+        Api.clearCache();
+        var notlar = [];
+        if ((res.bugun_gitti || []).length) notlar.push(res.bugun_gitti.length + ' daireye bugün zaten gitmişti');
+        if ((res.cihazsiz || []).length) notlar.push(res.cihazsiz.length + ' dairenin bildirimi kapalı');
+        if ((res.bekleyen || []).length) notlar.push(res.bekleyen.length + ' daire ödeme bildirdi, onay bekliyor');
+        var n = (res.gonderilen || []).length;
+        Gonder.modal(n ? 'Bildirim gönderildi' : 'Bildirim gönderilmedi',
+          '<p><strong>' + n + ' daireye</strong> hatırlatma bildirimi gönderildi.' + (n ? '<br><span class="muted small-txt">Daire ' + res.gonderilen.join(', ') + '</span>' : '') + '</p>' +
+          (notlar.length ? '<p class="muted small-txt">' + esc(notlar.join(' · ')) + '.</p>' : '') +
+          ((res.cihazsiz || []).length ? '<p class="small-txt">Bildirimi kapalı dairelere listeden <strong>WhatsApp ile Hatırlat</strong> düğmesiyle ulaşabilirsiniz.</p>' : '') +
+          '<button class="btn btn-primary btn-block" onclick="Gonder.close()">Tamam</button>');
+        App.rerender();
+      })
+      .catch(function (e) { st.busy = false; App.rerender(); Utils.toast(e.message, 'error'); });
+  }
+  function pushSelected() {
+    var nos = rows().filter(function (r) { return selected(r) && r.push; }).map(function (r) { return r.no; });
+    if (nos.length) sendPush(nos, nos.length + ' daireye');
+  }
+  function pushOne(no) { sendPush([Number(no)], 'Daire ' + no + ' için'); }
+  function pushAll() { sendPush(null); }
 
   function toolsCard() {
     if (sade() || !(canPhones() || canCodes())) return '';
@@ -354,7 +429,7 @@ var Gonder = (function () {
   // Sıraya başlamadan önce güncel liste alınır: az önce ödeyene mesaj gitmesin.
   function start() {
     if (st.busy) return;
-    var wanted = rows().filter(selected).map(function (r) { return r.no; });
+    var wanted = rows().filter(function (r) { return selected(r) && r.to; }).map(function (r) { return r.no; });
     st.busy = true; App.rerender();
     Api.clearCache();
     Api.call('admin_dashboard', { staff_token: token() }).then(function (fresh) {
@@ -670,5 +745,6 @@ var Gonder = (function () {
   return { render: render, set: set, toggle: toggle, all: all, start: start, one: one, openCurrent: openCurrent, confirmSent: confirmSent, edit: edit,
     skip: skip, back: back, stop: stop, reset: reset, canSend: canSend, canSendCodes: canSendCodes, sendDebt: sendDebt, setPerm: setPerm,
     savePaste: savePaste, parsePhones: parsePhones, waPhone: waPhone, openChange: openChange, saveChange: saveChange, openNewPin: openNewPin, saveNewPin: saveNewPin, pinSent: pinSent, sendCode: sendCode,
+    pushSelected: pushSelected, pushAll: pushAll, pushOne: pushOne, setPushText: setPushText, pushReady: pushReady,
     openCard: openCard, printCards: printCards, downloadCards: downloadCards, downloadCard: downloadCard, modal: modal, close: close, welcome: welcome };
 })();

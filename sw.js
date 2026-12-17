@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aydinci-pwa-v9.10.1-canli';
+const CACHE_NAME = 'aydinci-pwa-v9.11.0-canli';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -47,18 +47,22 @@ self.addEventListener('fetch', (event) => {
 
   // Network-first for HTML & config.js so live updates appear immediately
   const isFreshPriority = url.pathname.endsWith('/') || url.pathname.endsWith('.html') || url.pathname.endsWith('config.js');
+  // Hız: internet yavaşsa 2 saniye sonra eldeki kopya açılır, yenisi arkada önbelleğe yazılır.
   if (isFreshPriority) {
+    const ag = fetch(event.request).then((res) => {
+      if (res && res.status === 200) {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+      }
+      return res;
+    });
+    const bekle = new Promise((resolve) => setTimeout(() => resolve(caches.match(event.request)), 2000));
     event.respondWith(
-      fetch(event.request)
-        .then((res) => {
-          if (res && res.status === 200) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match(event.request))
+      Promise.race([ag, bekle])
+        .then((res) => res || ag)
+        .catch(() => caches.match(event.request).then((c) => c || ag))
     );
+    event.waitUntil(ag.catch(() => {}));
     return;
   }
 

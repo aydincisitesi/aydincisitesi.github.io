@@ -1159,6 +1159,7 @@ body.is-busy::after { content: 'Lütfen bekleyin…'; position: fixed; left: 50%
 .gq-check input { width: 24px; height: 24px; flex: 0 0 24px; }
 .gq-check small { display: block; opacity: .8; font-size: .86rem; }
 .gq-summary { margin-bottom: 8px; }
+.gq-push { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border, #ddd); }
 .gq-send { min-height: 54px; font-size: 1.05rem; }
 .gq-send:disabled { opacity: .5; }
 details.card summary { cursor: pointer; min-height: 32px; }

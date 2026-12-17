@@ -1327,7 +1327,7 @@ let anahtar = '';
       return { kayitli: true, daire: Boolean(d), yetkili: Boolean(s) };
     }
     if (action === 'push_unregister') return { silindi: true };
-    if (action === 'admin_test_push') throw new Error('Önizleme modunda bildirim gönderilmez.');
+    if (action === 'admin_test_push' || action === 'admin_push_remind') throw new Error('Önizleme modunda bildirim gönderilmez.');
 
     throw new Error('Demo işlem desteklenmiyor: ' + action);
   }
@@ -1351,9 +1351,35 @@ let anahtar = '';
   function call(action, payload) {
     const key = action + '|' + JSON.stringify(payload || {});
     if (!inFlight[key]) {
-      inFlight[key] = send(action, payload).finally(function () { delete inFlight[key]; });
+      inFlight[key] = send(action, payload).then(function (data) {
+        oturumYaz(action, payload || {}, data);
+        return data;
+      }).finally(function () { delete inFlight[key]; });
     }
     return inFlight[key];
+  }
+
+  // Hız: daire ve yönetim verisi bu telefonda saklanır; uygulama açılınca önce eldeki gösterilir,
+  // güncel veri arkada alınır. Yalnızca aynı giriş anahtarıyla ve en çok 7 gün kullanılır.
+  const OTURUM_KEY = 'aydinci_oturum_v1_';
+  const OTURUM_TUR = { resident_login: 'daire', admin_dashboard: 'yetkili' };
+  function oturumYaz(action, payload, data) {
+    const tur = OTURUM_TUR[action];
+    if (!tur || isDemo()) return;
+    const tok = tur === 'daire' ? payload.token : payload.staff_token;
+    if (!tok) return;
+    try { localStorage.setItem(OTURUM_KEY + tur, JSON.stringify({ tok: tok, t: Date.now(), data: data })); }
+    catch (e) { forgetSession(tur); } // yer yoksa saklanmaz
+  }
+  function getCachedSession(tur, tok) {
+    try {
+      const k = JSON.parse(localStorage.getItem(OTURUM_KEY + tur) || 'null');
+      if (!k || !tok || k.tok !== tok || Date.now() - k.t > 7 * 86400000) return null;
+      return k.data;
+    } catch (e) { return null; }
+  }
+  function forgetSession(tur) {
+    try { localStorage.removeItem(OTURUM_KEY + tur); } catch (e) {}
   }
 
   async function send(action, payload) {
@@ -1411,5 +1437,5 @@ let anahtar = '';
     clearCache();
   }
 
-  return { isDemo, getEffectiveApiUrl, setApiOverride, call, getCachedPublic, setCachedPublic, clearCache, resetDemo };
+  return { isDemo, getEffectiveApiUrl, setApiOverride, call, getCachedPublic, setCachedPublic, clearCache, resetDemo, getCachedSession, forgetSession };
 })();
