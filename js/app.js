@@ -371,7 +371,7 @@ window.App = (function () {
       Utils.escapeHtml((state.publicData && state.publicData.settings && state.publicData.settings.yonetici_ad) || 'bina yönetimi') +
       ' tarafından bina gelir-gider takibi, bakım işleri ve size bilgi vermek amacıyla işlenir. Size bildirim gönderebilmek için telefonunuzun bildirim anahtarı da saklanır. Telefonunuzu yalnızca yetkili yönetim görür; diğer sakinlerle ve üçüncü kişilerle paylaşılmaz. Bilgilerinizin düzeltilmesini veya silinmesini yönetimden isteyebilirsiniz.</div>' +
       '<label class="onay-satir"><input type="checkbox" name="onay" required> <span>Okudum, onaylıyorum.</span></label>' +
-      '<div class="form-group"><label>Cep Telefonunuz</label><input name="telefon" type="tel" inputmode="numeric" autocomplete="tel" class="input-text" placeholder="05XX XXX XX XX" required value="' + Utils.escapeHtml(d.telefon || '') + '"></div>' +
+      '<div class="form-group"><label>Cep Telefonunuz</label><input name="telefon" type="tel" inputmode="numeric" autocomplete="tel" class="input-text" placeholder="05XX XXX XX XX" maxlength="16" required value="' + Utils.escapeHtml(Utils.formatPhone(d.telefon || '')) + '"><div class="muted small-txt" style="margin-top:4px;">Başındaki 0\'ı yazmasanız da olur; düzeltilir.</div></div>' +
       '<button type="submit" class="btn btn-primary btn-block">Kaydet ve Devam Et</button>' +
       '<button type="button" class="btn btn-outline btn-block" style="margin-top:8px;" onclick="App.' + (yetkili ? 'skipOnboard()">Sonra (yetkili)' : 'logoutResident()">Çıkış') + '</button>' +
       '</form></div></div>';
@@ -383,11 +383,11 @@ window.App = (function () {
   async function handleOnboard(e) {
     e.preventDefault();
     const fd = new FormData(e.target);
-    const tel = String(fd.get('telefon') || '').replace(/\D/g, '').replace(/^90(?=5)/, '').replace(/^0/, '');
-    if (!/^5\d{9}$/.test(tel)) { Utils.toast('Cep telefonunu 05XX XXX XX XX biçiminde yazın.', 'error'); return; }
+    const sorun = Utils.phoneProblem(fd.get('telefon'), { mobile: true, required: true });
+    if (sorun) { Utils.toast(sorun, 'error'); return; }
     setLoading(true);
     try {
-      const res = await Api.call('resident_onboard', { token: state.residentData.daire.token, telefon: '0' + tel, onay: true });
+      const res = await Api.call('resident_onboard', { token: state.residentData.daire.token, telefon: Utils.phoneStore(fd.get('telefon')), onay: true });
       state.residentData.daire.telefon = res.telefon;
       state.residentData.daire.kvkk_onayli = true;
       Utils.toast('Bilgileriniz kaydedildi.');
@@ -968,6 +968,10 @@ window.App = (function () {
     const fd = new FormData(e.target);
     const onceki = ((state.adminData && state.adminData.apartments) || []).find(function (x) { return Number(x.daire_no) === Number(fd.get('daire_no')); });
     const sakinDegisti = Boolean(onceki && onceki.sakin_adi && String(fd.get('sakin_adi') || '').trim() !== String(onceki.sakin_adi).trim());
+    const telSorun = Utils.phoneProblem(fd.get('telefon'), {});
+    if (telSorun) { Utils.toast('Sakin telefonu: ' + telSorun, 'error'); return; }
+    const evTelSorun = Utils.phoneProblem(fd.get('ev_sahibi_tel'), {});
+    if (evTelSorun) { Utils.toast('Ev sahibi telefonu: ' + evTelSorun, 'error'); return; }
     setLoading(true);
     try {
       await Api.call('admin_update_apartment', {
@@ -975,9 +979,9 @@ window.App = (function () {
         daire_no: Number(fd.get('daire_no')),
         sakin_adi: fd.get('sakin_adi'),
         ev_sahibi_adi: fd.get('ev_sahibi_adi'),
-        telefon: fd.get('telefon'),
+        telefon: Utils.phoneStore(fd.get('telefon')),
         kvkk_sifirla: fd.get('kvkk_sifirla') === 'on',
-        ev_sahibi_tel: fd.get('ev_sahibi_tel') || '',
+        ev_sahibi_tel: Utils.phoneStore(fd.get('ev_sahibi_tel')),
         onceki_devir_borc: Utils.parseTL(fd.get('onceki_devir_borc'))
       });
       document.getElementById('edit-apt-modal').classList.remove('open');
@@ -1447,12 +1451,16 @@ window.App = (function () {
     e.preventDefault();
     const inputs = e.target.querySelectorAll('input[data-daire]');
     const byDaire = {};
+    let hata = '';
     inputs.forEach(function (inp) {
       const dNo = Number(inp.getAttribute('data-daire'));
       const field = inp.getAttribute('data-field');
       if (!byDaire[dNo]) byDaire[dNo] = { daire_no: dNo };
-      byDaire[dNo][field] = inp.value.trim();
+      const sorun = Utils.phoneProblem(inp.value, {});
+      if (sorun && !hata) { hata = 'Daire ' + dNo + (field === 'ev_sahibi_tel' ? ' (ev sahibi)' : '') + ': ' + sorun; inp.focus(); }
+      byDaire[dNo][field] = Utils.phoneStore(inp.value);
     });
+    if (hata) { Utils.toast(hata, 'error'); return; }
     const items = Object.keys(byDaire).map(function (k) { return byDaire[k]; });
     if (!items.length) return;
     setLoading(true);

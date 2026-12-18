@@ -639,8 +639,8 @@ window.UiAdmin = (function () {
           '  <td><strong>Daire ' + d.daire_no + '</strong><div class="muted small-txt">' + Utils.escapeHtml(d.kat) + '</div></td>' +
           '  <td><strong>' + Utils.escapeHtml(d.sakin_adi || '(Boş Daire)') + '</strong>' +
           (d.ev_sahibi_adi ? '<div class="muted small-txt">Ev Sahibi: ' + Utils.escapeHtml(d.ev_sahibi_adi) + '</div>' : '') + '</td>' +
-          '  <td><input type="tel" class="input-text input-tel-cell" data-daire="' + d.daire_no + '" data-field="telefon" onkeydown="App.handlePhoneEnterKey(event, this)" placeholder="05XX XXX XX XX" value="' + Utils.escapeHtml(fmtTel) + '"></td>' +
-          '  <td><input type="tel" class="input-text input-tel-cell" data-daire="' + d.daire_no + '" data-field="ev_sahibi_tel" onkeydown="App.handlePhoneEnterKey(event, this)" placeholder="Kiracı varsa ev sahibi tel" value="' + Utils.escapeHtml(fmtOwnerTel) + '"></td>' +
+          '  <td><input type="tel" class="input-text input-tel-cell" data-daire="' + d.daire_no + '" data-field="telefon" maxlength="16" onkeydown="App.handlePhoneEnterKey(event, this)" placeholder="05XX XXX XX XX" value="' + Utils.escapeHtml(fmtTel) + '"></td>' +
+          '  <td><input type="tel" class="input-text input-tel-cell" data-daire="' + d.daire_no + '" data-field="ev_sahibi_tel" maxlength="16" onkeydown="App.handlePhoneEnterKey(event, this)" placeholder="Kiracı varsa ev sahibi tel" value="' + Utils.escapeHtml(fmtOwnerTel) + '"></td>' +
           '  <td class="text-right"><div class="btn-group-wrap" style="justify-content:flex-end;">' +
           (fmtTel ? '<a class="btn btn-outline btn-xs" href="' + Utils.escapeHtml(Utils.telHref(d.telefon)) + '">Ara</a>' : '') +
           (fmtTel && Gonder.canSend() ? '<a class="btn btn-outline btn-xs" target="_blank" rel="noopener" href="' + Utils.escapeHtml(Utils.buildWhatsAppUrl(d.telefon, 'Merhaba ' + (d.sakin_adi || '') + ', Aydıncı Sitesi yönetimi adına ulaşıyorum.')) + '">WA</a>' : '') +

@@ -467,6 +467,60 @@ window.Utils = (function () {
     return 'tel:' + digits;
   }
 
+  /**
+   * Telefon yazarken düzeltir: yalnızca rakam, başında 0 yoksa eklenir (532... → 0532...),
+   * +90 / 90 / 0090 öne gelmişse atılır, en fazla 11 hane (0XXX XXX XX XX).
+   * "+" veya "00" ile başlayan yurt dışı numaralar olduğu gibi (en çok 15 hane) korunur.
+   */
+  function cleanPhoneInput(raw) {
+    const text = String(raw || '').trim();
+    let d = text.replace(/\D/g, '');
+    if (!d) return text.charAt(0) === '+' ? '+' : '';
+    let intl = text.charAt(0) === '+';
+    if (d.indexOf('00') === 0) { d = d.slice(2); intl = true; }
+    if (intl && d.indexOf('90') !== 0) return '+' + d.slice(0, 15);
+    if (d.indexOf('90') === 0 && (intl || (d.length >= 3 && d.charAt(2) === '5'))) d = d.slice(2);
+    // "9" ve "90" henüz 90 ön eki mi başka numara mı belli değil: bir sonraki rakamı bekle.
+    if (d !== '9' && d !== '90' && d.charAt(0) !== '0') d = '0' + d;
+    d = d.slice(0, 11);
+    if (d.charAt(0) !== '0') return d;
+    return [d.slice(0, 4), d.slice(4, 7), d.slice(7, 9), d.slice(9, 11)].filter(Boolean).join(' ');
+  }
+
+  /** Kaydedilecek biçim: boşluksuz 05321112233 veya +491701234567. Geçersizse boş döner. */
+  function phoneStore(raw) {
+    return phoneProblem(raw, {}) ? '' : cleanPhoneInput(raw).replace(/ /g, '');
+  }
+
+  /** Numara hatalıysa kullanıcıya gösterilecek Türkçe uyarıyı, değilse boş metni döner. */
+  function phoneProblem(raw, opts) {
+    opts = opts || {};
+    const c = cleanPhoneInput(raw).replace(/ /g, '');
+    if (!c) return opts.required ? 'Telefon numarasını yazın.' : '';
+    if (c.charAt(0) === '+') {
+      if (opts.mobile) return 'Cep telefonunu 05XX XXX XX XX biçiminde yazın.';
+      return c.length >= 11 ? '' : 'Yurt dışı numara eksik görünüyor.';
+    }
+    if (c.length !== 11) return 'Telefon 11 haneli olmalı (örn. 0532 111 22 33). Şu an ' + c.length + ' hane yazılı.';
+    if (opts.mobile && c.indexOf('05') !== 0) return 'Cep telefonu 05 ile başlamalı (örn. 0532 111 22 33).';
+    return '';
+  }
+
+  // Sayfadaki tüm telefon alanları yazarken kendiliğinden düzeltilir.
+  document.addEventListener('input', function (e) {
+    const el = e.target;
+    if (!el || el.tagName !== 'INPUT' || el.type !== 'tel') return;
+    if (e.inputType === 'deleteContentBackward' || e.inputType === 'deleteContentForward') return;
+    if (el.selectionStart !== null && el.selectionStart < el.value.length) return; // ortadan düzenlerken imleç kaymasın; çıkışta düzelir
+    const v = cleanPhoneInput(el.value);
+    if (v !== el.value) el.value = v;
+  });
+  document.addEventListener('focusout', function (e) {
+    const el = e.target;
+    if (!el || el.tagName !== 'INPUT' || el.type !== 'tel') return;
+    const v = cleanPhoneInput(el.value);
+    if (v !== el.value) el.value = v;
+  });
 
   const CHARGE_TYPES = [
     { value: 'Aidat',             label: 'Aidat (Aylık Sabit)',         defaultGiderTipi: 'İşletme (Kiracı/Sakin)', defaultMode: 'daire_basi' },
@@ -570,6 +624,9 @@ window.Utils = (function () {
     renderMessageTemplate,
     icon,
     formatPhone,
+    cleanPhoneInput,
+    phoneStore,
+    phoneProblem,
     telHref,
     buildDueDate,
     diffDaysFromToday,

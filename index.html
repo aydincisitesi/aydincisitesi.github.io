@@ -172,9 +172,9 @@
         <form onsubmit="App.handleSaveApartmentEdit(event)">
           <input type="hidden" name="daire_no">
           <div class="form-group"><label>Sakin Adı Soyadı</label><input name="sakin_adi" type="text" class="input-text"></div>
-          <div class="form-group"><label>Sakin Telefonu (Yalnızca yönetim görür — Arama & WhatsApp için)</label><input name="telefon" type="tel" class="input-text" placeholder="05XX XXX XX XX"></div>
+          <div class="form-group"><label>Sakin Telefonu (Yalnızca yönetim görür — Arama & WhatsApp için)</label><input name="telefon" type="tel" class="input-text" placeholder="05XX XXX XX XX" maxlength="16"></div>
           <div class="form-group"><label>Ev Sahibi Adı Soyadı (Kiracı varsa)</label><input name="ev_sahibi_adi" type="text" class="input-text"></div>
-          <div class="form-group"><label>Ev Sahibi Telefonu (Opsiyonel)</label><input name="ev_sahibi_tel" type="tel" class="input-text" placeholder="05XX XXX XX XX"></div>
+          <div class="form-group"><label>Ev Sahibi Telefonu (Opsiyonel)</label><input name="ev_sahibi_tel" type="tel" class="input-text" placeholder="05XX XXX XX XX" maxlength="16"></div>
           <div class="form-group"><label>Sisteme Geçiş Öncesi Devreden Borç (TL)</label><input name="onceki_devir_borc" type="text" inputmode="decimal" data-money class="input-text"></div>
           <p class="muted small-txt" id="edit-apt-kvkk"></p>
           <label class="onay-satir"><input type="checkbox" name="kvkk_sifirla"> <span>Onayı sıfırla (sakine bir sonraki girişte yeniden sorulur)</span></label>

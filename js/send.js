@@ -56,6 +56,8 @@ var Gonder = (function () {
   function baseUrl() { return String(settings().PWA_URL || Utils.getBaseUrl()).trim().replace(/\/$/, ''); }
   function apt(no) { return (dash().apartments || []).find(function (d) { return Number(d.daire_no) === Number(no); }); }
   function link(tok) { return baseUrl() + '?t=' + encodeURIComponent(tok || ''); }
+  // İlk gönderilen bağlantı: uygulamayı yükleten sayfa (kişisel anahtar Android'de girişi hazır tutar).
+  function installLink(tok) { return baseUrl() + '/indir.html' + (tok ? '?t=' + encodeURIComponent(tok) : ''); }
   // Uygulama bildirimi: sunucu kuruluysa ve daire bir telefona bildirim kaydı yaptıysa gider.
   function pushInfo() { return dash().bildirim || null; }
   function pushReady() { var b = pushInfo(); return Boolean(b && b.hazir); }
@@ -155,12 +157,15 @@ var Gonder = (function () {
       return [
         'Sayın ' + ((owner ? d.ev_sahibi_adi : d.sakin_adi) || 'komşumuz') + ',',
         '',
-        siteName() + ' uygulamasında *Daire ' + d.daire_no + '* giriş bilginiz:',
+        siteName() + ' uygulamasını telefonunuza yükleyin (1 dakika):',
+        installLink(owner ? d.ev_sahibi_token : d.token),
         '',
-        'Dokununca şifresiz açılır:',
-        link(owner ? d.ev_sahibi_token : d.token),
-        owner ? '' : 'Şifreniz (PIN): *' + d.pin + '*',
+        'Linke dokununca yükleme sayfası açılır; adımları izleyin. Yükledikten sonra *ana ekrandaki ' + siteName() + ' simgesinden* açın.',
         '',
+        '*Daire ' + d.daire_no + '* giriş bilginiz:',
+        owner ? 'Giriş linkle yapılır, şifre yoktur.' : 'Şifreniz (PIN): *' + d.pin + '*',
+        '',
+        'Uygulama açılınca bildirimlere izin verin; izin vermeden kullanılamaz.',
         'Bu mesaj dairenizin anahtarı gibidir, lütfen başkasına iletmeyin.'
       ].join('\n');
     }
@@ -425,7 +430,7 @@ var Gonder = (function () {
           App.rerender();
           var d = apt(no) || {};
           var phone = waPhone(d.telefon);
-          var msg = 'Merhaba, ' + siteName() + ' Daire ' + no + ' yeni giriş şifreniz: *' + res.pin + '*\nGiriş: ' + link(d.token) + '\nBu mesajı başkasıyla paylaşmayın.';
+          var msg = 'Merhaba, ' + siteName() + ' Daire ' + no + ' yeni giriş şifreniz: *' + res.pin + '*\nUygulamayı yüklemek ve girmek için: ' + installLink(d.token) + '\nBu mesajı başkasıyla paylaşmayın.';
           modal('Daire ' + no + ' yeni şifre', '<div style="text-align:center;"><div class="gq-pin">' + esc(res.pin) + '</div></div>' +
             (phone ? '<a class="btn btn-accent btn-block" target="_blank" rel="noopener" onclick="Gonder.pinSent(' + no + ')" href="' + esc(Utils.buildWhatsAppUrl(phone, msg)) + '">WhatsApp\'tan Gönder</a>'
               : '<p class="muted">Bu dairede kayıtlı cep telefonu yok. Şifreyi sakine siz söyleyin.</p>') +
@@ -555,7 +560,7 @@ var Gonder = (function () {
       '<form onsubmit="Gonder.saveChange(event)">' +
       '<div class="form-group"><label>Hangi daire?</label><select name="daire_no" class="input-select" required><option value="">Daire seçin…</option>' + aptOptions(no) + '</select></div>' +
       '<div class="form-group"><label>Yeni sakinin adı soyadı (daire boşaldıysa boş bırakın)</label><input name="sakin_adi" class="input-text"></div>' +
-      '<div class="form-group"><label>Yeni sakinin telefonu</label><input name="telefon" type="tel" class="input-text" placeholder="05XX XXX XX XX"></div>' +
+      '<div class="form-group"><label>Yeni sakinin telefonu</label><input name="telefon" type="tel" class="input-text" placeholder="05XX XXX XX XX" maxlength="16"></div>' +
       '<label class="gq-check" style="margin-bottom:12px;"><input type="checkbox" name="yeni_kod" checked><span>Yeni şifre ve link üret <small>Eski kişinin girişi kapanır. Ev sahibi linki de yenilenir.</small></span></label>' +
       '<button type="submit" class="btn btn-primary btn-block">Kaydet</button></form>');
   }
@@ -566,10 +571,11 @@ var Gonder = (function () {
     var no = Number(fd.get('daire_no'));
     var d = apt(no);
     var name = String(fd.get('sakin_adi') || '').trim();
-    var phone = String(fd.get('telefon') || '').trim();
     var yeni = fd.get('yeni_kod') === 'on';
     if (!d) return;
-    if (phone && !waPhone(phone)) { Utils.toast('Telefon numarası eksik görünüyor.', 'error'); return; }
+    var sorun = Utils.phoneProblem(fd.get('telefon'), {});
+    if (sorun) { Utils.toast(sorun, 'error'); return; }
+    var phone = Utils.phoneStore(fd.get('telefon'));
     var debt = Number(d.kalan_borc) > 0 ? '\n\nDİKKAT: Bu dairede ' + Utils.formatTL(d.kalan_borc) + ' borç var. Borç daire hesabında kalır.' : '';
     if (!window.confirm('Daire ' + no + ': ' + (d.sakin_adi || 'Boş') + ' → ' + (name || 'Boş daire') + '\nKaydedilsin mi?' + debt)) return;
     var btn = e.target.querySelector('button[type=submit]');
@@ -742,7 +748,7 @@ var Gonder = (function () {
     var one = '';
     if (d) {
       var phone = waPhone(d.telefon);
-      var msg = 'Merhaba, ' + siteName() + ' Daire ' + d.daire_no + ' giriş linkiniz (dokununca daireniz açılır):\n' + link(d.token) + '&kart=1\nBu linki başkasıyla paylaşmayın.';
+      var msg = 'Merhaba, ' + siteName() + ' Daire ' + d.daire_no + ' uygulama yükleme linkiniz (önce uygulamayı yükleyin, sonra ana ekrandaki simgeden açın):\n' + installLink(d.token) + '\nBu linki başkasıyla paylaşmayın.';
       one = '<div style="text-align:center;"><img class="qr-preview" alt="Daire ' + d.daire_no + ' QR kartı"></div>' +
         '<button class="btn btn-accent btn-block" onclick="Gonder.downloadCard(' + d.daire_no + ', true)">Kartı WhatsApp\'tan Paylaş</button>' +
         '<div class="btn-group" style="margin-top:8px;"><button class="btn btn-outline btn-sm" onclick="Gonder.downloadCard(' + d.daire_no + ')">Kartı İndir</button>' +
