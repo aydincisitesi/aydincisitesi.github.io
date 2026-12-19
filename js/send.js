@@ -160,7 +160,8 @@ var Gonder = (function () {
         siteName() + ' uygulamasını telefonunuza yükleyin (1 dakika):',
         installLink(owner ? d.ev_sahibi_token : d.token),
         '',
-        'Linke dokununca yükleme sayfası açılır; adımları izleyin. Yükledikten sonra *ana ekrandaki ' + siteName() + ' simgesinden* açın.',
+        'Linke dokununca yükleme sayfası açılır; adımları izleyin.',
+        'iPhone kullanıyorsanız yükledikten sonra Safari\'den çıkıp *ana ekrandaki ' + siteName() + ' simgesine* dokunun.',
         '',
         '*Daire ' + d.daire_no + '* giriş bilginiz:',
         owner ? 'Giriş linkle yapılır, şifre yoktur.' : 'Şifreniz (PIN): *' + d.pin + '*',
@@ -748,7 +749,7 @@ var Gonder = (function () {
     var one = '';
     if (d) {
       var phone = waPhone(d.telefon);
-      var msg = 'Merhaba, ' + siteName() + ' Daire ' + d.daire_no + ' uygulama yükleme linkiniz (önce uygulamayı yükleyin, sonra ana ekrandaki simgeden açın):\n' + installLink(d.token) + '\nBu linki başkasıyla paylaşmayın.';
+      var msg = 'Merhaba, ' + siteName() + ' Daire ' + d.daire_no + ' uygulama yükleme linkiniz (dokunun ve adımları izleyin):\n' + installLink(d.token) + '\nBu linki başkasıyla paylaşmayın.';
       one = '<div style="text-align:center;"><img class="qr-preview" alt="Daire ' + d.daire_no + ' QR kartı"></div>' +
         '<button class="btn btn-accent btn-block" onclick="Gonder.downloadCard(' + d.daire_no + ', true)">Kartı WhatsApp\'tan Paylaş</button>' +
         '<div class="btn-group" style="margin-top:8px;"><button class="btn btn-outline btn-sm" onclick="Gonder.downloadCard(' + d.daire_no + ')">Kartı İndir</button>' +
