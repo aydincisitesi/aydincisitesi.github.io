@@ -114,10 +114,12 @@ window.Bildirim = (function () {
         fcm_token: fcm, token: resToken, staff_token: staffToken,
         platform: Utils.detectOS(), device_id: localStorage.getItem('aydinci_device_id_v6') || ''
       });
+      // Sunucu diğer girişin bağlantısını korur; bu sırada açık değilse telefondaki işareti de koru.
+      const onceki = kayit();
       localStorage.setItem(KAYIT_KEY, JSON.stringify({
         fcm: fcm,
-        d: res.daire && resToken ? daireAnahtari(st) : '',
-        y: res.yetkili && staffToken ? yetkiliAnahtari(st) : '',
+        d: res.daire ? ((resToken && daireAnahtari(st)) || onceki.d || '') : '',
+        y: res.yetkili ? ((staffToken && yetkiliAnahtari(st)) || onceki.y || '') : '',
         gun: Utils.todayStr()
       }));
       if (sessiz !== true) Utils.toast('Bildirimler açıldı.');
@@ -154,6 +156,7 @@ window.Bildirim = (function () {
     if (!k.fcm || !acik()) return;
     if (kapsam === 'yetkili') k.y = ''; else k.d = '';
     localStorage.setItem(KAYIT_KEY, JSON.stringify(k));
+    if (kapsam === 'yetkili') durum.yetkiliDenenen = null;
     Api.call('push_unregister', { fcm_token: k.fcm, kapsam: kapsam }).catch(function () {});
   }
 
@@ -165,6 +168,16 @@ window.Bildirim = (function () {
     if (!st.residentData && !st.adminData) return;
     durum.gunlukDenendi = true;
     setTimeout(function () { kaydet(true).then(function () { durum.hata = ''; }); }, 4000);
+  }
+
+  // Yetkili girişi, bildirim izni verildikten sonra yapıldıysa telefon kaydı kendiliğinden yetkiliye de bağlanır.
+  function yetkiliBagla(st) {
+    if (!acik() || durum.calisiyor || !st.adminData || izinDurumu() !== 'izinli') return false;
+    const a = yetkiliAnahtari(st);
+    if (!a || durum.yetkiliDenenen === a || yetkiliKayitli(st)) return false;
+    durum.yetkiliDenenen = a;
+    setTimeout(function () { kaydet(true).then(function () { durum.hata = ''; }); }, 0);
+    return true;
   }
 
   function talimatReddedildi() {
@@ -243,8 +256,9 @@ window.Bildirim = (function () {
   function update(st, kvkkBekliyor) {
     let el = document.getElementById('push-modal');
     const kaldir = function () { if (el) el.remove(); };
-    // Telefonda ana ekrandan açılmadıysa giriş öncesi dahil her şey kapalıdır.
+    // Telefonda uygulama yüklenmediyse giriş öncesi dahil her şey kapalıdır.
     const ekle = ekleGerekli();
+    if (!ekle && !kvkkBekliyor) yetkiliBagla(st);
     if (!ekle && (!acik() || !st.residentData || kvkkBekliyor || durum.atla)) { kaldir(); gunlukYenile(st); return; }
     const e = ortam();
     if (e === 'izinli' && daireKayitli(st)) { kaldir(); gunlukYenile(st); return; }

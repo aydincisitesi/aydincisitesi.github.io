@@ -1300,7 +1300,7 @@ window.UiAdmin = (function () {
       '      <div class="form-group"><label>Gönderim saati</label><select name="BILDIRIM_SAAT" class="input-select">' + saatler + '</select></div>' +
       '    </div>' +
       '    <div class="form-row">' +
-      '      <div class="form-group"><label>Yeni duyuru, teşekkür ve anket eklenince herkese bildirim</label><select name="BILDIRIM_DUYURU" class="input-select">' +
+      '      <div class="form-group"><label>Yeni duyuru, anket, fatura ve borç eklenince herkese bildirim</label><select name="BILDIRIM_DUYURU" class="input-select">' +
       secenek('evet', 'Açık — eklendiği anda gider', duyuru) +
       secenek('hayir', 'Kapalı', !duyuru) +
       '      </select></div>' +
