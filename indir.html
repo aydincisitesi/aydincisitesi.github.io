@@ -115,6 +115,10 @@
         <li>Çıkan pencerede <strong>Yükle</strong>'ye dokunun.</li>
       </ol>
       <p class="muted" style="margin:10px 0 0;">Bu sayfayı WhatsApp içinden açtıysanız önce <kbd>⋮</kbd> › <strong>Chrome'da aç</strong>'a dokunun, sonra yukarıdaki adımları yapın.</p>
+      <div id="a-ekledim">
+        <p style="margin:14px 0 10px;">Ekledikten sonra aşağıdaki düğmeye dokunun.</p>
+        <button id="btn-ekledim-a" class="btn" type="button">Ekledim, Devam Et</button>
+      </div>
     </div>
 
     <!-- iPhone -->
@@ -178,8 +182,11 @@
     if (webview) {
       $('inapp').innerHTML = '<strong>Bu sayfa uygulama içindeki bir tarayıcıda açılmış.</strong> Sağ üstteki <kbd>⋮</kbd> menüsünden <strong>Chrome\'da aç</strong>\'a dokunun, sonra buradaki adımları yapın.';
       show('inapp');
+      hide('a-ekledim');
     }
     show('a-manual');
+    // Chrome her zaman "yüklendi" bilgisi vermez (menüden ekleme): kullanıcı kendisi ilerleyebilsin.
+    $('btn-ekledim-a').addEventListener('click', bitti);
     window.addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault();
       prompt = e;

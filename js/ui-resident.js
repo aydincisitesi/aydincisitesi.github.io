@@ -120,14 +120,14 @@ window.UiResident = (function () {
             '</div>'
           );
         }
-        const st = Utils.analyzeResidentLedger(res.ledger, d.devir_kalan != null ? d.devir_kalan : d.onceki_devir_borc, cfg.son_odeme_gunu, cfg.icra_esik_ay, cfg.gecikme_tazminati_orani);
+        const st = Utils.analyzeResidentLedger(res.ledger, d.devir_kalan != null ? d.devir_kalan : d.onceki_devir_borc, cfg.son_odeme_gunu, cfg.icra_esik_ay, cfg.gecikme_tazminati_orani, d);
         const cardCls = st.overdueTotal > 0 ? 'has-debt' : 'no-debt';
 
         // Günü Geçen & Eksik Ödemeler listesi
         const overdueHtml = st.overdueItems.length ? (
           '<div class="card payment-status-card status-overdue">' +
           '  <div class="card-header" style="margin-bottom:10px;">' +
-          '    <div><h3>Günü Geçen & Eksik Ödemeler (' + st.overdueCount + ' Dönem)</h3><p class="muted small-txt">Son ödeme tarihi geçmiş, ödenmemiş veya kısmen eksik kalmış tutarlarınız</p></div>' +
+          '    <div><h3>Günü Geçen & Eksik Ödemeler' + (st.overdueCount ? ' (' + st.overdueCount + ' Dönem)' : '') + '</h3><p class="muted small-txt">Son ödeme tarihi geçmiş, ödenmemiş veya kısmen eksik kalmış tutarlarınız</p></div>' +
           '    <strong class="text-danger" style="font-size:1.22rem;">' + Utils.formatTL(st.overdueTotal) + '</strong>' +
           '  </div>' +
           '  <div class="flat-feed">' +
@@ -176,7 +176,7 @@ window.UiResident = (function () {
         const legalTitle = st.legalLevel === 'icra_esigi'
           ? ('Yasal Takip Eşiği Uyarısı (' + st.overdueCount + ' / ' + st.threshold + ' Dönem Gecikme)')
           : (st.legalLevel === 'uyari'
-            ? ('Ödeme Hatırlatması ve Yasal Bilgilendirme (' + st.overdueCount + ' / ' + st.threshold + ' Dönem Gecikme)')
+            ? ('Ödeme Hatırlatması ve Yasal Bilgilendirme' + (st.overdueCount ? ' (' + st.overdueCount + ' / ' + st.threshold + ' Dönem Gecikme)' : ''))
             : 'Yasal Bilgilendirme ve Düzenli Ödeme Teşekkürü');
 
         const legalBody = st.legalLevel === 'icra_esigi'

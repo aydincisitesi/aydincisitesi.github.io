@@ -207,7 +207,7 @@ window.UiPublic = (function () {
       // 2b. GİRİŞ YAPMIŞ SAKİN İÇİN KİŞİSEL ÖDEME DURUMU & YASAL HATIRLATMA ŞERİDİ
       (function () {
         if (!res || res.daire.muaf) return '';
-        const st = Utils.analyzeResidentLedger(res.ledger, res.daire.devir_kalan != null ? res.daire.devir_kalan : res.daire.onceki_devir_borc, cfg.son_odeme_gunu, cfg.icra_esik_ay, cfg.gecikme_tazminati_orani);
+        const st = Utils.analyzeResidentLedger(res.ledger, res.daire.devir_kalan != null ? res.daire.devir_kalan : res.daire.onceki_devir_borc, cfg.son_odeme_gunu, cfg.icra_esik_ay, cfg.gecikme_tazminati_orani, res.daire);
         if (st.legalLevel === 'icra_esigi') {
           return (
             '<div class="resident-alert-strip strip-danger" onclick="App.switchTab(\'dairem\')">' +
@@ -220,7 +220,7 @@ window.UiPublic = (function () {
         if (st.legalLevel === 'uyari') {
           return (
             '<div class="resident-alert-strip strip-warning" onclick="App.switchTab(\'dairem\')">' +
-            '  <div><strong>Daire ' + res.daire.daire_no + ' — Günü Geçen Eksik Ödemeniz Var (' + st.overdueCount + ' Dönem)</strong>' +
+            '  <div><strong>Daire ' + res.daire.daire_no + ' — Günü Geçen Eksik Ödemeniz Var' + (st.overdueCount ? ' (' + st.overdueCount + ' Dönem)' : '') + '</strong>' +
             '  <div class="small-txt">Eksik kalan tutar: <strong>' + Utils.formatTL(st.overdueTotal) + '</strong>' + (st.upcomingTotal > 0 ? ' · Yaklaşan dönem: ' + Utils.formatTL(st.upcomingTotal) : '') + '</div></div>' +
             '  <span class="btn btn-accent btn-sm">Ödeme Bilgileri</span>' +
             '</div>'

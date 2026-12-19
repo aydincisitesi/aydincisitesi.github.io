@@ -938,7 +938,8 @@ let anahtar = '';
         id: id, donem: p.donem, kalem_turu: kalemTuru, gider_tipi: giderTipi,
         aciklama: String(p.aciklama || '').trim(), toplam_tutar: toplam,
         daire_basi_tutar: daireBasi, bolunen_daire: flatCount, son_odeme_gunu: dueDay,
-        ekleyen: s.ad_soyad, olusturma_tarihi: Utils.todayStr()
+        ekleyen: s.ad_soyad, olusturma_tarihi: Utils.todayStr(),
+        fatura_durumu: p.fatura_odenecek && !p.gider_olarak_ekle ? 'odenecek' : ''
       });
       const synced = syncDemoPeriodFromItems(p.donem, dueDay);
       if (p.gider_olarak_ekle) {
@@ -952,6 +953,19 @@ let anahtar = '';
       demoLog(db, s.ad_soyad, s.rol, 'KALEM_EKLE', p.donem + ' · ' + kalemTuru + ': ' + daireBasi + ' TL/daire');
       saveDemoDb(db);
       return { id: id, daire_basi_tutar: daireBasi, toplam_tutar: toplam, period_total: synced.toplam };
+    }
+
+    if (action === 'admin_pay_bill') {
+      const s = findDemoStaff(null, 'tahakkuk_fatura');
+      const k = (db.chargeItems || []).find(function (x) { return x.id === p.id; });
+      if (!k || k.fatura_durumu !== 'odenecek') throw new Error('Bu fatura zaten ödenmiş.');
+      db.expenses.unshift({
+        id: 'GD-' + Date.now(), donem: k.donem, tarih: p.tarih || Utils.todayStr(), kategori: k.kalem_turu, gider_tipi: k.gider_tipi,
+        aciklama: k.aciklama || (k.donem + ' ' + k.kalem_turu), tutar: k.toplam_tutar, fatura_url: p.foto_base64 || '', kaydeden: s.ad_soyad, olusturma_tarihi: Utils.todayStr()
+      });
+      k.fatura_durumu = 'odendi';
+      saveDemoDb(db);
+      return { id: p.id };
     }
 
     if (action === 'admin_delete_charge_item') {

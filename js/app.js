@@ -356,10 +356,9 @@ window.App = (function () {
 
   function updateOnboarding() {
     let el = document.getElementById('onboard-modal');
-    if (!needsOnboarding() || state.onboardSkipped) { if (el) el.remove(); return; }
+    if (!needsOnboarding()) { if (el) el.remove(); return; }
     if (el) return;
     const d = state.residentData.daire;
-    const yetkili = Boolean(localStorage.getItem(STAFF_TOKEN_KEY));
     el = document.createElement('div');
     el.id = 'onboard-modal';
     el.className = 'modal-backdrop open zorunlu';
@@ -373,12 +372,10 @@ window.App = (function () {
       '<label class="onay-satir"><input type="checkbox" name="onay" required> <span>Okudum, onaylıyorum.</span></label>' +
       '<div class="form-group"><label>Cep Telefonunuz</label><input name="telefon" type="tel" inputmode="numeric" autocomplete="tel" class="input-text" placeholder="05XX XXX XX XX" maxlength="16" required value="' + Utils.escapeHtml(Utils.formatPhone(d.telefon || '')) + '"><div class="muted small-txt" style="margin-top:4px;">Başındaki 0\'ı yazmasanız da olur; düzeltilir.</div></div>' +
       '<button type="submit" class="btn btn-primary btn-block">Kaydet ve Devam Et</button>' +
-      '<button type="button" class="btn btn-outline btn-block" style="margin-top:8px;" onclick="App.' + (yetkili ? 'skipOnboard()">Sonra (yetkili)' : 'logoutResident()">Çıkış') + '</button>' +
+      '<button type="button" class="btn btn-outline btn-block" style="margin-top:8px;" onclick="App.logoutResident()">Çıkış</button>' +
       '</form></div></div>';
     document.body.appendChild(el);
   }
-
-  function skipOnboard() { state.onboardSkipped = true; updateOnboarding(); }
 
   async function handleOnboard(e) {
     e.preventDefault();
@@ -408,7 +405,7 @@ window.App = (function () {
     updateNotificationBadge();
     updateIdentity();
     updateOnboarding();
-    if (window.Bildirim) Bildirim.update(state, needsOnboarding() && !state.onboardSkipped);
+    if (window.Bildirim) Bildirim.update(state, needsOnboarding());
     updateGuideButton();
     if (window.Deneme) Deneme.update(state);
     const root = document.getElementById('app-root');
@@ -705,6 +702,8 @@ window.App = (function () {
       const genelIstek = loadPublicData(state.activeDonem, true, true);
       state.adminData = await yonetimIstek;
       await genelIstek;
+      // Genel veri daha önce gelip eski yönetim verisiyle çizmiş olabilir: yeni veriyle yeniden çiz.
+      render();
     } catch (err) {
       Utils.toast(err.message, 'error');
     } finally {
@@ -776,37 +775,6 @@ window.App = (function () {
       Utils.toast('Ödeme durumu güncellendi.');
       const odeme = ((state.adminData && state.adminData.payments) || []).find(function (x) { return String(x.id) === String(id); });
       if (odeme) Bildir.payment(state.adminData, odeme.daire_no, odeme.tutar, durum);
-      await refreshAdmin();
-    } catch (err) {
-      Utils.toast(err.message, 'error');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleAddExpense(e) {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    if (!confirmMoney(fd.get('tutar'), '— ' + fd.get('kategori') + ' gideri kaydedilsin mi?' + (fd.get('tahakkuka_bol') === 'on' ? ' Tutar dairelere borç olarak bölünecek.' : ''))) return;
-    const file = fd.get('foto');
-    setLoading(true);
-    try {
-      const base64 = (file && file.size > 0) ? await Utils.compressImage(file) : '';
-      await Api.call('admin_add_expense', {
-        staff_token: localStorage.getItem(STAFF_TOKEN_KEY),
-        donem: fd.get('donem'),
-        tarih: fd.get('tarih'),
-        kategori: fd.get('kategori'),
-        gider_tipi: fd.get('gider_tipi'),
-        tutar: Utils.parseTL(fd.get('tutar')),
-        aciklama: fd.get('aciklama'),
-        foto_base64: base64
-      });
-      const sn = (state.publicData && state.publicData.settings && state.publicData.settings.site_adi) || 'Aydıncı Sitesi';
-      state.lastShareMessage = '*' + sn + ' — Yeni Bina Faturası*\n' + fd.get('kategori') + ': ' + Utils.formatTL(Utils.parseTL(fd.get('tutar'))) + '\nAçıklama: ' + fd.get('aciklama') + '\nFatura belgesini incelemek için: ' + Utils.getBaseUrl();
-      window.scrollTo(0, 0);
-      Utils.toast('Bina faturası kaydedildi. WhatsApp grubunda paylaşabilirsiniz.');
-      e.target.reset();
       await refreshAdmin();
     } catch (err) {
       Utils.toast(err.message, 'error');
@@ -1628,69 +1596,63 @@ window.App = (function () {
   }
 
   function onChargeTypeChange(sel) {
-    const val = sel.value;
-    const cfg = Utils.CHARGE_TYPES.find(function (x) { return x.value === val; });
+    const cfg = Utils.CHARGE_TYPES.find(function (x) { return x.value === sel.value; });
     const gTip = document.getElementById('ci-gider-tipi');
     const ozelWrap = document.getElementById('ci-ozel-tur-wrap');
-    const modeInp = document.getElementById('ci-giris-modu');
-    const topInp = document.getElementById('ci-toplam');
-    const perInp = document.getElementById('ci-daire-basi');
     if (cfg && gTip) gTip.value = cfg.defaultGiderTipi;
-    if (ozelWrap) ozelWrap.classList.toggle('hidden', val !== 'Diğer');
-    if (cfg && modeInp) modeInp.value = cfg.defaultMode;
-    if (topInp && topInp.value) recalcChargeSplit('toplam');
-    else if (perInp && perInp.value) recalcChargeSplit('daire_basi');
+    if (ozelWrap) ozelWrap.classList.toggle('hidden', sel.value !== 'Diğer');
+  }
+
+  /** Üç büyük düğmeden seçilene göre yalnızca gereken sorular görünür. */
+  function onIslemChange(islem) {
+    const form = document.getElementById('charge-item-form');
+    if (!form) return;
+    const goster = function (secici, acik) { form.querySelectorAll(secici).forEach(function (el) { el.classList.toggle('hidden', !acik); }); };
+    goster('#ci-alanlar', true);
+    goster('.ci-borc', islem !== 'gider');
+    goster('.ci-gider', islem === 'gider' || islem === 'ikisi');
+    goster('.ci-aidat', islem === 'borc');
+    goster('.ci-bolme', islem !== 'borc');
+    const turler = Utils.CHARGE_TYPES.filter(function (t) {
+      return islem === 'borc' ? ['Aidat', 'Demirbaş', 'Diğer'].indexOf(t.value) !== -1 : t.value !== 'Aidat';
+    });
+    const sel = form.elements.kalem_turu;
+    sel.innerHTML = turler.map(function (t) {
+      const ad = t.value === 'Diğer' ? 'Başka bir şey' : t.value;
+      return '<option value="' + Utils.escapeHtml(t.value) + '">' + Utils.escapeHtml(ad) + '</option>';
+    }).join('');
+    onChargeTypeChange(sel);
+    const toplam = form.elements.toplam_tutar;
+    const daire = form.elements.daire_basi_tutar;
+    toplam.value = '';
+    daire.value = '';
+    toplam.required = islem !== 'borc';
+    daire.required = islem === 'borc';
+    form.elements.giris_modu.value = islem === 'borc' ? 'daire_basi' : 'toplam';
+    document.getElementById('ci-tutar-label').textContent = islem === 'gider' ? 'Kaç TL ödendi?' : 'Fatura kaç TL?';
+    document.getElementById('ci-split-preview').textContent = 'Tutarı yazınca hesap burada görünür.';
   }
 
   function recalcChargeSplit(source) {
     const topInp = document.getElementById('ci-toplam');
     const perInp = document.getElementById('ci-daire-basi');
-    const modeInp = document.getElementById('ci-giris-modu');
     const box = document.getElementById('ci-split-preview');
-    const flatCount = getNonExemptFlatCount();
     if (!topInp || !perInp || !box) return;
-
-    if (source === 'toplam') {
-      const total = Utils.parseTL(topInp.value) || 0;
-      if (modeInp) modeInp.value = 'toplam';
-      if (total > 0) {
-        const sp = Utils.splitPerFlatCeil(total, flatCount);
-        perInp.value = sp.perFlat;
-        const exactStr = sp.exact.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        box.innerHTML = 'Otomatik bölme: <strong>' + Utils.formatTL(total) + ' ÷ ' + flatCount + ' daire = ' + exactStr + ' ₺</strong> → Küsürat yukarı yuvarlandı: <strong style="color:var(--accent);">' + Utils.formatTL(sp.perFlat) + ' / daire</strong>';
-      } else {
-        perInp.value = '';
-        box.innerHTML = 'Toplam tutarı girin; sistem otomatik ' + flatCount + ' daireye bölüp yukarı yuvarlayacaktır.';
-      }
-    } else {
-      const perFlat = Math.ceil(Utils.parseTL(perInp.value) || 0);
-      if (modeInp) modeInp.value = 'daire_basi';
-      if (perFlat > 0) {
-        const tot = perFlat * flatCount;
-        topInp.value = tot;
-        box.innerHTML = 'Sabit daire başı giriş: <strong>' + Utils.formatTL(perFlat) + ' × ' + flatCount + ' daire = ' + Utils.formatTL(tot) + ' toplam</strong>';
-      } else {
-        topInp.value = '';
-        box.innerHTML = 'Daire başı tutarı veya toplam bina tutarını girebilirsiniz.';
-      }
-    }
-  }
-
-  function onExpenseCatChange(sel) {
-    const gTip = document.getElementById('exp-gider-tipi');
-    if (gTip) gTip.value = String(sel.value).toLowerCase().indexOf('demirba') !== -1 ? 'Demirbaş (Ev Sahibi)' : 'İşletme (Kiracı/Sakin)';
-  }
-
-  function updateExpenseSplitPreview(val) {
-    const box = document.getElementById('exp-split-preview');
-    if (!box) return;
-    const total = Utils.parseTL(val) || 0;
-    if (total <= 0) { box.classList.add('hidden'); return; }
     const flatCount = getNonExemptFlatCount();
-    const sp = Utils.splitPerFlatCeil(total, flatCount);
-    const exactStr = sp.exact.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    box.classList.remove('hidden');
-    box.innerHTML = '51 Daire Payı Hesabı: ' + Utils.formatTL(total) + ' ÷ ' + flatCount + ' = ' + exactStr + ' ₺ → Yukarı yuvarlanmış: <strong>' + Utils.formatTL(sp.perFlat) + ' / daire</strong>';
+    let toplam = 0;
+    let daire = 0;
+    if (source === 'toplam') {
+      toplam = Utils.parseTL(topInp.value) || 0;
+      daire = toplam > 0 ? Utils.splitPerFlatCeil(toplam, flatCount).perFlat : 0;
+      perInp.value = daire || '';
+    } else {
+      daire = Math.ceil(Utils.parseTL(perInp.value) || 0);
+      toplam = daire * flatCount;
+      topInp.value = toplam || '';
+    }
+    box.innerHTML = daire > 0
+      ? flatCount + ' dairenin her biri <strong>' + Utils.formatTL(daire) + '</strong> ödeyecek. Toplanacak para: ' + Utils.formatTL(daire * flatCount) + '.'
+      : 'Tutarı yazınca hesap burada görünür.';
   }
 
   function setChargePeriodFilter(donem) {
@@ -1700,40 +1662,118 @@ window.App = (function () {
 
   async function handleAddChargeItem(e) {
     e.preventDefault();
-    const fd = new FormData(e.target);
-    const tur = fd.get('ozel_tur') || fd.get('kalem_turu');
-    const ayni = ((state.adminData && state.adminData.chargeItems) || []).some(function (c) { return c.donem === fd.get('donem') && c.kalem_turu === tur; });
-    const perFlat = Utils.parseTL(fd.get('daire_basi_tutar'));
-    if (!confirmMoney(perFlat, 'daire başı — ' + fd.get('donem') + ' dönemine "' + tur + '" eklensin mi?' + (ayni ? '\n\nDİKKAT: Bu dönemde "' + tur + '" zaten var. Borç iki kez yazılabilir.' : ''))) return;
+    const form = e.target;
+    const fd = new FormData(form);
+    const islem = fd.get('islem');
+    const donem = fd.get('donem');
+    const tur = (fd.get('kalem_turu') === 'Diğer' && String(fd.get('ozel_tur') || '').trim()) || fd.get('kalem_turu');
+    const toplam = Utils.parseTL(fd.get('toplam_tutar'));
+    const aciklama = String(fd.get('aciklama') || '').trim();
+    const borc = islem !== 'gider';
+    if (borc) {
+      const ayni = ((state.adminData && state.adminData.chargeItems) || []).some(function (c) { return c.donem === donem && c.kalem_turu === tur; });
+      if (!confirmMoney(Utils.parseTL(fd.get('daire_basi_tutar')), 'borç her daireye yazılacak.\n' + tur + ' · ' + Utils.formatPeriod(donem) + (ayni ? '\n\nDİKKAT: Bu ay için "' + tur + '" daha önce yazılmış. Daireler iki kez borçlanır.' : '') + '\n\nOnaylıyor musunuz?')) return;
+    } else if (!confirmMoney(toplam, 'kasadan ödendi olarak kaydedilecek.\n' + tur + '\nDairelerden para istenmeyecek.\n\nOnaylıyor musunuz?')) return;
     setLoading(true);
     try {
-      let fotoBase64 = '';
       const file = fd.get('foto');
-      if (fd.get('gider_olarak_ekle') === 'on' && file && file.size > 0) {
-        fotoBase64 = await Utils.compressImage(file);
+      const foto = ((islem === 'gider' || islem === 'ikisi') && file && file.size > 0) ? await Utils.compressImage(file) : '';
+      const staffToken = localStorage.getItem(STAFF_TOKEN_KEY);
+      if (borc) {
+        const res = await Api.call('admin_add_charge_item', {
+          staff_token: staffToken, donem: donem,
+          son_odeme_gunu: fd.get('son_odeme_gunu'),
+          kalem_turu: fd.get('kalem_turu'), ozel_tur: fd.get('ozel_tur') || '',
+          gider_tipi: fd.get('gider_tipi'), giris_modu: fd.get('giris_modu') || 'toplam',
+          toplam_tutar: toplam, daire_basi_tutar: Utils.parseTL(fd.get('daire_basi_tutar')),
+          aciklama: aciklama, fatura_tarihi: fd.get('fatura_tarihi'),
+          gider_olarak_ekle: islem === 'ikisi', fatura_odenecek: islem === 'odenecek', foto_base64: foto
+        });
+        Utils.toast('Kaydedildi. Daire başı: ' + Utils.formatTL(res.daire_basi_tutar) + ' (Dönem toplamı: ' + Utils.formatTL(res.period_total) + ')');
+        offerShare([
+          '*' + siteName() + ' — ' + donem + ' Yeni Kalem*',
+          tur + ': daire başı ' + Utils.formatTL(res.daire_basi_tutar),
+          'Dönem toplamı (daire başı): ' + Utils.formatTL(res.period_total),
+          'Ayrıntılar: ' + Utils.getBaseUrl()
+        ]);
+      } else {
+        await Api.call('admin_add_expense', {
+          staff_token: staffToken, donem: donem, tarih: fd.get('fatura_tarihi'),
+          kategori: tur, gider_tipi: fd.get('gider_tipi'), tutar: toplam,
+          aciklama: aciklama || (donem + ' ' + tur), foto_base64: foto
+        });
+        Utils.toast('Gider kaydedildi.');
+        offerShare([
+          '*' + siteName() + ' — Yeni Bina Faturası*',
+          tur + ': ' + Utils.formatTL(toplam),
+          'Ayrıntılar: ' + Utils.getBaseUrl()
+        ]);
       }
-      const res = await Api.call('admin_add_charge_item', {
+      form.reset();
+      await refreshAdmin();
+    } catch (err) {
+      Utils.toast(err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handlePayBill(e, id) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const kalem = ((state.adminData && state.adminData.chargeItems) || []).find(function (c) { return String(c.id) === String(id); });
+    if (!kalem || !confirmMoney(kalem.toplam_tutar, kalem.kalem_turu + ' faturası ödendi olarak kaydedilsin mi?')) return;
+    setLoading(true);
+    try {
+      const file = fd.get('foto');
+      const foto = (file && file.size > 0) ? await Utils.compressImage(file) : '';
+      await Api.call('admin_pay_bill', { staff_token: localStorage.getItem(STAFF_TOKEN_KEY), id: id, tarih: fd.get('tarih'), foto_base64: foto });
+      Utils.toast('Fatura ödendi olarak kaydedildi.');
+      await refreshAdmin();
+    } catch (err) {
+      Utils.toast(err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleSaveLateFee(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const aktif = fd.get('aktif') === 'on';
+    const tip = fd.get('tip');
+    const deger = Utils.parseTL(fd.get('deger'));
+    const gun = Number(fd.get('gun'));
+    if (aktif) {
+      if (!(deger > 0) || deger > (tip === 'tl' ? 100000 : 100)) { Utils.toast('“Kaç?” kutusuna geçerli bir sayı yazın.', 'error'); return; }
+      const miktar = tip === 'tl' ? Utils.formatTL(deger) : 'borcun %' + String(deger).replace('.', ',') + '’i';
+      const uyari = (tip === 'tl' || deger > 5) ? '\n\nDİKKAT: Kanundaki aylık %5 sınırını aşabilir.' : '';
+      if (!window.confirm('Son ödeme gününden ' + gun + ' gün sonra hâlâ ödemeyene ' + miktar + ' zam eklenecek.' + uyari + '\n\nOnaylıyor musunuz?')) return;
+    }
+    setLoading(true);
+    try {
+      await Api.call('owner_save_settings', {
         staff_token: localStorage.getItem(STAFF_TOKEN_KEY),
-        donem: fd.get('donem'),
-        son_odeme_gunu: fd.get('son_odeme_gunu'),
-        kalem_turu: fd.get('kalem_turu'),
-        ozel_tur: fd.get('ozel_tur') || '',
-        gider_tipi: fd.get('gider_tipi'),
-        giris_modu: fd.get('giris_modu') || 'toplam',
-        toplam_tutar: Utils.parseTL(fd.get('toplam_tutar')),
-        daire_basi_tutar: Utils.parseTL(fd.get('daire_basi_tutar')),
-        aciklama: fd.get('aciklama') || '',
-        gider_olarak_ekle: fd.get('gider_olarak_ekle') === 'on',
-        foto_base64: fotoBase64
+        settings: {
+          GECIKME_AKTIF: aktif ? 'evet' : 'hayir', GECIKME_TIPI: tip, GECIKME_DEGER: String(deger > 0 ? deger : 5),
+          GECIKME_GUN: String(gun), GECIKME_TEKRAR: fd.get('tekrar') === 'on' ? 'evet' : 'hayir'
+        }
       });
-      Utils.toast('Kalem eklendi! Daire başı: ' + Utils.formatTL(res.daire_basi_tutar) + ' (Dönem toplamı: ' + Utils.formatTL(res.period_total) + ')');
-      offerShare([
-        '*' + siteName() + ' — ' + fd.get('donem') + ' Yeni Kalem*',
-        (fd.get('ozel_tur') || fd.get('kalem_turu')) + ': daire başı ' + Utils.formatTL(res.daire_basi_tutar),
-        'Dönem toplamı (daire başı): ' + Utils.formatTL(res.period_total),
-        'Ayrıntılar: ' + Utils.getBaseUrl()
-      ]);
-      e.target.reset();
+      Utils.toast(aktif ? 'Gecikme zammı açıldı.' : 'Gecikme zammı kapatıldı.');
+      await refreshAdmin();
+    } catch (err) {
+      Utils.toast(err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleDeleteLateFee(id) {
+    if (!window.confirm('Bu gecikme zammı silinsin mi? Daireden istenmeyecek.')) return;
+    setLoading(true);
+    try {
+      await Api.call('admin_delete_late_fee', { staff_token: localStorage.getItem(STAFF_TOKEN_KEY), id: id });
+      Utils.toast('Gecikme zammı silindi.');
       await refreshAdmin();
     } catch (err) {
       Utils.toast(err.message, 'error');
@@ -1957,11 +1997,11 @@ window.App = (function () {
   }
 
   return {
-    state, init, rerender: render, openDekont, switchTab, toggleLargeFont, openHelpModal, closeHelpModal, handleOnboard, skipOnboard, openNotificationsModal, closeNotificationsModal, handleSelectTheme, handleSelectLogo, handleUploadCustomLogo, handleSaveApiOverride, isStandaloneMode, openInstallGuideModal, closeInstallGuideModal, setInstallGuideOs, setIosGuideStep, onFileInputPreview, handleToggleStaffPerm, openNextQueuedWhatsApp, resetWaQueue, shiftCalendarMonth, resetCalendarToday, selectCalendarDate, setCalendarViewMode, setAptViewMode, setAptSearch, toggleAptMissingPhone, handleBulkSavePhones, exportPhonesCsv, setUsageFilter, exportUsageLogsCsv, copyLastShareMessage, clearLastShareMessage, triggerAndroidInstall, dismissIosBanner,
+    state, init, rerender: render, openDekont, switchTab, toggleLargeFont, openHelpModal, closeHelpModal, handleOnboard, openNotificationsModal, closeNotificationsModal, handleSelectTheme, handleSelectLogo, handleUploadCustomLogo, handleSaveApiOverride, isStandaloneMode, openInstallGuideModal, closeInstallGuideModal, setInstallGuideOs, setIosGuideStep, onFileInputPreview, handleToggleStaffPerm, openNextQueuedWhatsApp, resetWaQueue, shiftCalendarMonth, resetCalendarToday, selectCalendarDate, setCalendarViewMode, setAptViewMode, setAptSearch, toggleAptMissingPhone, handleBulkSavePhones, exportPhonesCsv, setUsageFilter, exportUsageLogsCsv, copyLastShareMessage, clearLastShareMessage, triggerAndroidInstall, dismissIosBanner,
     changePublicPeriod, setExpenseFilter, setMatrixFilter, setMatrixSearch, setBoardFilter, setAdminSubTab,
     handleResidentLogin, logoutResident, forgotPin, forgotSubmit, openPinChange, pinChangeSubmit, acceptKvkk, handleResidentPaymentSubmit, handleResidentComplaintSubmit, votePoll,
-    handleStaffLogin, logoutStaff, shareGeneralReminder, refreshAdmin, handleCreatePeriod, handleAdminRecordPayment, handlePaymentStatus, handleDeletePayment, handleUpdatePlanStatus, onChargeTypeChange, recalcChargeSplit, onExpenseCatChange, updateExpenseSplitPreview, setChargePeriodFilter, handleAddChargeItem, handleDeleteChargeItem, handlePhoneEnterKey, setWaPeriod, setWaSelectedApt, openPersonalWaForApt, openDynamicWhatsApp, resetWaTemplatesToDefault, handleTogglePollStatus, handleChangeStaffPin,
-    handleAddExpense, handleDeleteExpense, handleAddBankStatement, handleSavePlan, handleCreatePoll, handleAddDocument, handleAddAnnouncement, handleTogglePinAnnouncement, handleDeleteAnnouncement, copyBoardWhatsApp,
+    handleStaffLogin, logoutStaff, shareGeneralReminder, refreshAdmin, handleCreatePeriod, handleAdminRecordPayment, handlePaymentStatus, handleDeletePayment, handleUpdatePlanStatus, onChargeTypeChange, recalcChargeSplit, onIslemChange, handlePayBill, handleSaveLateFee, handleDeleteLateFee, setChargePeriodFilter, handleAddChargeItem, handleDeleteChargeItem, handlePhoneEnterKey, setWaPeriod, setWaSelectedApt, openPersonalWaForApt, openDynamicWhatsApp, resetWaTemplatesToDefault, handleTogglePollStatus, handleChangeStaffPin,
+    handleDeleteExpense, handleAddBankStatement, handleSavePlan, handleCreatePoll, handleAddDocument, handleAddAnnouncement, handleTogglePinAnnouncement, handleDeleteAnnouncement, copyBoardWhatsApp,
     handleUpdateComplaint, openEditApartmentModal, handleSaveApartmentEdit, handleRegenToken,
     handleSaveSettings, handleAddStaff, handleToggleStaff, exportBackupJson, exportPaymentsCsv, exportExpensesCsv,
     printElevatorSummary, printAllDoorQrCards, resetDemoData

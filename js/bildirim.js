@@ -216,7 +216,9 @@ window.Bildirim = (function () {
         '<p class="muted small-txt" style="text-align:center;margin-top:8px;">Açılan pencerede <strong>Yükle</strong>\'ye dokunun. Sonra bu ekrandan devam edersiniz.</p>';
     } else if (e === 'android_ekle') {
       govde = ekleBilgi +
-        uyari('<strong>Chrome</strong>\'da sağ üstteki <strong>⋮</strong> menüsüne dokunun ve <strong>Uygulamayı yükle</strong> ya da <strong>Ana ekrana ekle</strong>\'yi seçin. Yüklenince bu ekrandan devam edersiniz.<br>Sayfayı WhatsApp içinden açtıysanız önce ⋮ › <strong>Chrome\'da aç</strong>\'a dokunun.') +
+        uyari('<strong>Chrome</strong>\'da sağ üstteki <strong>⋮</strong> menüsüne dokunun ve <strong>Uygulamayı yükle</strong> ya da <strong>Ana ekrana ekle</strong>\'yi seçin. Ekledikten sonra aşağıdaki düğmeye dokunun.<br>Sayfayı WhatsApp içinden açtıysanız önce ⋮ › <strong>Chrome\'da aç</strong>\'a dokunun.') +
+        // Chrome her zaman "yüklendi" bilgisi vermez (menüden ekleme): kullanıcı kendisi ilerleyebilsin.
+        (Utils.isInAppBrowser() ? '' : '<button type="button" class="btn btn-primary btn-lg btn-block" style="margin-bottom:8px;" onclick="Bildirim.ekledim()">Ekledim, Devam Et</button>') +
         '<button type="button" class="btn btn-outline btn-block" style="margin-top:4px;" onclick="App.openInstallGuideModal(\'android\')">Resimli Anlatımı Göster</button>';
     } else if (e === 'reddedildi') {
       govde = bilgi +
@@ -280,6 +282,7 @@ window.Bildirim = (function () {
   }
 
   function atla() { durum.atla = true; App.rerender(); }
+  function ekledim() { localStorage.setItem('aydinci_pwa_installed_v6', '1'); App.rerender(); }
 
   /** Yönetim paneli başındaki küçük kutu: yetkili bildirimleri ve deneme bildirimi. */
   function adminKutu(dash) {
@@ -331,5 +334,5 @@ window.Bildirim = (function () {
     } catch (e) {}
   }
 
-  return { acik, update, kaydet, izinIste, atla, cikis, adminKutu, deneme, rozet, ekleGerekli };
+  return { acik, update, kaydet, izinIste, atla, ekledim, cikis, adminKutu, deneme, rozet, ekleGerekli };
 })();

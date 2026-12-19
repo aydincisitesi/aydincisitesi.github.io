@@ -63,6 +63,8 @@ window.UiAdmin = (function () {
           }
         }
       });
+      // Gecikme zammı ay sayısını artırmaz, gecikmiş tutara eklenir.
+      overdueSum += Number(d.ceza_kalan || 0);
       if (overdueSum > 0) {
         list.push({
           daire_no: d.daire_no,
@@ -241,11 +243,11 @@ window.UiAdmin = (function () {
         badgeCls: ov.list.length ? 'badge-danger' : 'badge-success'
       });
     }
-    if (hasPerm(dash, 'odeme_isle') || hasPerm(dash, 'tahakkuk_fatura')) {
+    if (hasPerm(dash, 'odeme_isle')) {
       sections.push({
         id: 'tahsilat', group: 'sik', icon: 'check',
-        title: 'Ödeme İşle & Dönem Kalemleri (÷51)',
-        desc: 'Sakin ödemelerini onaylayın, havale/elden ödeme girin; Aidat, Fatura ve Demirbaşı 51 daireye bölün.',
+        title: 'Ödeme İşle & Onay',
+        desc: 'Sakin ödemelerini onaylayın, havale veya elden ödeme girin.',
         badge: pendingPays > 0 ? (pendingPays + ' Onay Bekliyor') : (ov.list.length > 0 ? (ov.list.length + ' Geciken Daire') : 'Güncel'),
         badgeCls: pendingPays > 0 ? 'badge-warning' : (ov.list.length > 0 ? 'badge-danger' : 'badge-success')
       });
@@ -253,8 +255,8 @@ window.UiAdmin = (function () {
     if (hasPerm(dash, 'tahakkuk_fatura')) {
       sections.push({
         id: 'giderler', group: 'sik', icon: 'bill',
-        title: 'Fatura, Belge (PDF/Foto) & Banka Ekstresi',
-        desc: 'Doğalgaz, elektrik, su, demirbaş faturalarını PDF/fotoğraf ile yükleyin ve ay sonu banka ekstresini girin.',
+        title: 'Bina Giderleri, Aidat & Ekstre',
+        desc: 'Fatura ve gider kaydedin, aidatı dairelere borç yazın, ay sonu banka ekstresini girin.',
         badge: (dash.expenses || []).length + ' Fatura Kaydı',
         badgeCls: 'badge-navy'
       });
@@ -467,7 +469,7 @@ window.UiAdmin = (function () {
             '<tr>' +
             '  <td><strong>Daire ' + x.daire_no + '</strong></td>' +
             '  <td>' + Utils.escapeHtml(x.sakin_adi) + '</td>' +
-            '  <td class="text-center">' + (x.atThreshold ? '<span class="badge badge-danger">' + x.overdueMonths + ' Dönem · İcra Eşiği</span>' : '<span class="badge badge-warning">' + x.overdueMonths + ' Dönem</span>') + '</td>' +
+            '  <td class="text-center">' + (x.atThreshold ? '<span class="badge badge-danger">' + x.overdueMonths + ' Dönem · İcra Eşiği</span>' : '<span class="badge badge-warning">' + (x.overdueMonths ? x.overdueMonths + ' Dönem' : 'Gecikme Zammı') + '</span>') + '</td>' +
             '  <td class="text-right"><strong class="text-danger">' + Utils.formatTL(x.overdueSum) + '</strong></td>' +
             '  <td class="text-right"><div class="btn-group-wrap" style="justify-content:flex-end;">' +
             (x.telefon ? '<a class="btn btn-outline btn-xs" href="' + Utils.escapeHtml(Utils.telHref(x.telefon)) + '">Ara</a>' : '') +
@@ -483,9 +485,8 @@ window.UiAdmin = (function () {
     return (
       overduePanelHtml +
       (pending.length ? '<div class="card list-card"><div class="card-header"><h3>Onay Bekleyen Sakin Ödeme Bildirimleri (' + pending.length + ')</h3></div>' + pendingHtml + '</div>' : '') +
-      '<div class="grid-2">' +
       '  <div class="card">' +
-      '    <h3>1. Yeni Ödeme İşle (Havale / Elden)</h3>' +
+      '    <h3>Yeni Ödeme İşle (Havale / Elden)</h3>' +
       '    <p class="muted small-txt" style="margin-bottom:12px;">Ödemeler en eski borçtan başlayarak düşülür; fazla ödeme sonraki aylara sayılır.</p>' +
       '    <form onsubmit="App.handleAdminRecordPayment(event)">' +
       '      <div class="form-group"><label>Daire</label><select name="daire_no" class="input-select" required>' + aptOpts + '</select></div>' +
@@ -498,81 +499,13 @@ window.UiAdmin = (function () {
       '        <div class="form-group"><label>Yöntem</label><select name="yontem" class="input-select"><option>Havale/EFT</option><option>Elden Makbuz</option></select></div>' +
       '      </div>' +
       '      <div class="form-row">' +
-      '        <div class="form-group"><label>Ödeme Tarihi</label><input name="odeme_tarihi" type="date" class="input-text" value="' + Utils.todayStr() + '"></div>' +
+      '        <div class="form-group"><label>Paranın Ödendiği Gün</label><input name="odeme_tarihi" type="date" class="input-text" value="' + Utils.todayStr() + '"></div>' +
       '        <div class="form-group"><label>Açıklama</label><input name="aciklama" type="text" class="input-text" placeholder="Banka ref / not"></div>' +
       '      </div>' +
       renderFileDropzone('foto', 'Makbuz / Dekont Belgesi (PDF, JPG, PNG — Opsiyonel)', 'pay-adm') +
       '      <button type="submit" class="btn btn-primary btn-block">Ödemeyi Onaylı Kaydet</button>' +
       '    </form>' +
       '  </div>' +
-
-      '  <div class="card">' +
-      '    <h3>2. Dönem Kalemi Ekle (Fatura / Aidat / Demirbaş / Diğer)</h3>' +
-      '    <p class="muted small-txt" style="margin-bottom:12px;">Her faturayı, aidatı veya demirbaşı geldikçe ayrı ayrı ekleyin. <strong>Toplam Bina Tutarı</strong> girdiğinizde sistem otomatik <strong>51 daireye böler ve küsüratı yukarı yuvarlar</strong>.</p>' +
-      '    <form id="charge-item-form" onsubmit="App.handleAddChargeItem(event)">' +
-      '      <div class="form-row">' +
-      '        <div class="form-group"><label>Dönem (YYYY-AA)</label><input name="donem" type="month" class="input-text" value="' + Utils.currentMonthKey() + '" required></div>' +
-      '        <div class="form-group"><label>Son Ödeme Günü</label><input name="son_odeme_gunu" type="number" min="1" max="28" class="input-text" value="' + Utils.escapeHtml((dash.settings && dash.settings.SON_ODEME_GUNU) || '15') + '"></div>' +
-      '      </div>' +
-      '      <div class="form-row">' +
-      '        <div class="form-group"><label>Kalem Türü</label><select name="kalem_turu" class="input-select" onchange="App.onChargeTypeChange(this)">' +
-      Utils.CHARGE_TYPES.map(function (ct) { return '<option value="' + Utils.escapeHtml(ct.value) + '">' + Utils.escapeHtml(ct.label) + '</option>'; }).join('') +
-      '        </select></div>' +
-      '        <div class="form-group"><label>Gider Tipi</label><select name="gider_tipi" id="ci-gider-tipi" class="input-select"><option>İşletme (Kiracı/Sakin)</option><option>Demirbaş (Ev Sahibi)</option></select></div>' +
-      '      </div>' +
-      '      <div id="ci-ozel-tur-wrap" class="form-group hidden"><label>Özel Kalem Adı (Diğer seçildiğinde)</label><input name="ozel_tur" type="text" class="input-text" placeholder="Örn: Asansör Halat Bakım Payı"></div>' +
-      '      <div class="form-row">' +
-      '        <div class="form-group"><label>Toplam Bina Tutarı (TL) — Otomatik ÷ 51</label><input id="ci-toplam" name="toplam_tutar" type="text" inputmode="decimal" data-money class="input-text" placeholder="Örn: 50000" oninput="App.recalcChargeSplit(\'toplam\')"></div>' +
-      '        <div class="form-group"><label>Daire Başı Pay (TL) — Yukarı Yuvarlı</label><input id="ci-daire-basi" name="daire_basi_tutar" type="text" inputmode="decimal" data-money class="input-text" placeholder="Örn: 750" oninput="App.recalcChargeSplit(\'daire_basi\')" required></div>' +
-      '      </div>' +
-      '      <input type="hidden" id="ci-giris-modu" name="giris_modu" value="daire_basi">' +
-      '      <div id="ci-split-preview" class="split-preview-box">Aidat için doğrudan <strong>Daire Başı</strong> tutarı, ortak faturalar ve demirbaş için <strong>Toplam Bina Tutarını</strong> girin (küsürat otomatik yukarı yuvarlanır).</div>' +
-      '      <div class="form-group"><label>Açıklama (Tüm Kalemler İçin)</label><input name="aciklama" type="text" class="input-text" placeholder="Örn: Aralık ayı ortak elektrik faturası / Çatı tamiratı"></div>' +
-      '      <div class="form-group" style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">' +
-      '        <input id="ci-add-exp" name="gider_olarak_ekle" type="checkbox" style="width:17px;height:17px;" onchange="document.getElementById(\'ci-photo-wrap\').classList.toggle(\'hidden\', !this.checked)">' +
-      '        <label for="ci-add-exp" style="margin:0;cursor:pointer;font-size:0.84rem;">Bu kalemi aynı zamanda <strong>Bina Faturaları & Giderler</strong> listesine de ekle</label>' +
-      '      </div>' +
-      '      <div id="ci-photo-wrap" class="hidden">' + renderFileDropzone('foto', 'Fatura / Belge Yükle (PDF, JPG, JPEG, PNG, WEBP)', 'ci-doc') + '</div>' +
-      '      <button type="submit" class="btn btn-accent btn-block">Kalemi 51 Daireye Ekle</button>' +
-      '    </form>' +
-      '  </div>' +
-      '</div>' +
-
-      (function () {
-        const allItems = dash.chargeItems || [];
-        const selFilter = App.state.chargePeriodFilter || 'Tümü';
-        const periodSet = ['Tümü'].concat((dash.periods || []).map(function (p) { return p.donem; }));
-        const shown = allItems.filter(function (ci) { return selFilter === 'Tümü' || ci.donem === selFilter; });
-        const sumPerFlat = shown.reduce(function (s, x) { return s + Number(x.daire_basi_tutar || 0); }, 0);
-        const rowsHtml = shown.map(function (ci) {
-          const isDem = String(ci.gider_tipi || '').toLowerCase().indexOf('demirba') !== -1;
-          return (
-            '<tr>' +
-            '  <td><strong>' + Utils.formatPeriod(ci.donem) + '</strong><div class="muted small-txt">Son gün: Ayın ' + Utils.escapeHtml(ci.son_odeme_gunu || '15') + '\'i</div></td>' +
-            '  <td><strong>' + Utils.escapeHtml(ci.kalem_turu) + '</strong> <span class="badge ' + (isDem ? 'badge-accent' : 'badge-neutral') + '">' + (isDem ? 'Demirbaş' : 'İşletme') + '</span>' +
-            (ci.aciklama ? '<div class="muted small-txt">' + Utils.escapeHtml(ci.aciklama) + '</div>' : '') + '</td>' +
-            '  <td class="text-right">' + Utils.formatTL(ci.toplam_tutar) + '</td>' +
-            '  <td class="text-right"><strong>' + Utils.formatTL(ci.daire_basi_tutar) + '</strong><div class="muted small-txt">÷ ' + (ci.bolunen_daire || 51) + ' daire</div></td>' +
-            '  <td class="text-right"><button class="btn btn-danger btn-xs" onclick="App.handleDeleteChargeItem(\'' + Utils.escapeJsAttr(ci.id) + '\')">Sil</button></td>' +
-            '</tr>'
-          );
-        }).join('');
-
-        return (
-          '<div class="card table-card">' +
-          '  <div class="card-header">' +
-          '    <div><h3>Tanımlı Dönem Kalemleri (Ayrı Ayrı Eklenen Aidat, Fatura & Demirbaşlar)</h3>' +
-          '    <p class="muted small-txt">' + (selFilter !== 'Tümü' ? (Utils.formatPeriod(selFilter) + ' daire başı toplamı: <strong>' + Utils.formatTL(sumPerFlat) + '</strong>') : ('Toplam ' + shown.length + ' kalem tanımlı')) + '</p></div>' +
-          '    <select class="input-select" style="width:185px;" onchange="App.setChargePeriodFilter(this.value)">' +
-          periodSet.map(function (p) { return '<option value="' + p + '"' + (p === selFilter ? ' selected' : '') + '>' + (p === 'Tümü' ? 'Tüm Dönemler' : Utils.formatPeriod(p)) + '</option>'; }).join('') +
-          '    </select>' +
-          '  </div>' +
-          '  <div class="table-wrap"><table class="data-table"><thead><tr><th>Dönem</th><th>Kalem & Açıklama</th><th class="text-right">Toplam Tutar</th><th class="text-right">Daire Başı (Yukarı)</th><th class="text-right">İşlem</th></tr></thead><tbody>' +
-          (rowsHtml || '<tr><td colspan="5" class="text-center muted">Henüz ayrı kalem eklenmemiş. Yukarıdan Aidat, Elektrik, Doğalgaz, Su veya Demirbaş ekleyebilirsiniz.</td></tr>') +
-          '  </tbody></table></div>' +
-          '</div>'
-        );
-      })() +
 
       '<div class="card table-card">' +
       '  <div class="card-header"><div><h3>Son İşlenen Ödemeler (Son 20 Kayıt)</h3><p class="muted small-txt">Hatalı girilen bir ödeme varsa yanındaki Sil tuşuyla kaldırabilirsiniz (işlem günlüğüne kaydedilir).</p></div></div>' +
@@ -706,7 +639,7 @@ window.UiAdmin = (function () {
         (d.kvkk_onay_tarihi ? '<div class="text-success small-txt">KVKK Onaylı</div>' : '') + '</td>' +
         phoneCell +
         perCols +
-        '  <td class="text-right">' + devirNote(dash, d) + (d.kalan_borc > 0 ? '<strong class="text-danger">' + Utils.formatTL(d.kalan_borc) + '</strong>' : '<span class="badge badge-success">Borç Yok</span>') + '</td>' +
+        '  <td class="text-right">' + devirNote(dash, d) + (d.ceza_kalan > 0 ? '<div class="small-txt text-danger">Zam: ' + Utils.formatTL(d.ceza_kalan) + '</div>' : '') + (d.kalan_borc > 0 ? '<strong class="text-danger">' + Utils.formatTL(d.kalan_borc) + '</strong>' : '<span class="badge badge-success">Borç Yok</span>') + '</td>' +
         (!isReadOnly ? (
           '  <td><div class="btn-group-wrap">' +
           '    <button class="btn btn-outline btn-xs" onclick="Utils.copyText(\'' + Utils.escapeHtml(magicLink) + '\', \'Daire ' + d.daire_no + ' Giriş Linki\')">Link</button>' +
@@ -735,6 +668,94 @@ window.UiAdmin = (function () {
     );
   }
 
+  function renderChargeItems(dash) {
+    return (function () {
+        const allItems = dash.chargeItems || [];
+        const selFilter = App.state.chargePeriodFilter || 'Tümü';
+        const periodSet = ['Tümü'].concat((dash.periods || []).map(function (p) { return p.donem; }));
+        const shown = allItems.filter(function (ci) { return selFilter === 'Tümü' || ci.donem === selFilter; });
+        const sumPerFlat = shown.reduce(function (s, x) { return s + Number(x.daire_basi_tutar || 0); }, 0);
+        const rowsHtml = shown.map(function (ci) {
+          const isDem = String(ci.gider_tipi || '').toLowerCase().indexOf('demirba') !== -1;
+          return (
+            '<tr>' +
+            '  <td><strong>' + Utils.formatPeriod(ci.donem) + '</strong><div class="muted small-txt">Son gün: Ayın ' + Utils.escapeHtml(ci.son_odeme_gunu || '15') + '\'i</div></td>' +
+            '  <td><strong>' + Utils.escapeHtml(ci.kalem_turu) + '</strong> <span class="badge ' + (isDem ? 'badge-accent' : 'badge-neutral') + '">' + (isDem ? 'Demirbaş' : 'İşletme') + '</span>' +
+            (ci.aciklama ? '<div class="muted small-txt">' + Utils.escapeHtml(ci.aciklama) + '</div>' : '') + '</td>' +
+            '  <td class="text-right">' + Utils.formatTL(ci.toplam_tutar) + '</td>' +
+            '  <td class="text-right"><strong>' + Utils.formatTL(ci.daire_basi_tutar) + '</strong><div class="muted small-txt">÷ ' + (ci.bolunen_daire || 51) + ' daire</div></td>' +
+            '  <td class="text-right"><button class="btn btn-danger btn-xs" onclick="App.handleDeleteChargeItem(\'' + Utils.escapeJsAttr(ci.id) + '\')">Sil</button></td>' +
+            '</tr>'
+          );
+        }).join('');
+
+        return (
+          '<div class="card table-card">' +
+          '  <div class="card-header">' +
+          '    <div><h3>Dairelere Yazılan Borçlar</h3>' +
+          '    <p class="muted small-txt">' + (selFilter !== 'Tümü' ? (Utils.formatPeriod(selFilter) + ' daire başı toplamı: <strong>' + Utils.formatTL(sumPerFlat) + '</strong>') : ('Toplam ' + shown.length + ' kalem tanımlı')) + '</p></div>' +
+          '    <select class="input-select" style="width:185px;" onchange="App.setChargePeriodFilter(this.value)">' +
+          periodSet.map(function (p) { return '<option value="' + p + '"' + (p === selFilter ? ' selected' : '') + '>' + (p === 'Tümü' ? 'Tüm Dönemler' : Utils.formatPeriod(p)) + '</option>'; }).join('') +
+          '    </select>' +
+          '  </div>' +
+          '  <div class="table-wrap"><table class="data-table"><thead><tr><th>Dönem</th><th>Kalem & Açıklama</th><th class="text-right">Toplam Tutar</th><th class="text-right">Daire Başı (Yukarı)</th><th class="text-right">İşlem</th></tr></thead><tbody>' +
+          (rowsHtml || '<tr><td colspan="5" class="text-center muted">Henüz borç yazılmamış.</td></tr>') +
+          '  </tbody></table></div>' +
+          '</div>'
+        );
+      })();
+  }
+
+  // "Fatura geldi, daha ödenmedi" denen faturalar: ödenince tek düğmeyle gider listesine geçer.
+  function renderPendingBills(dash) {
+    const list = (dash.chargeItems || []).filter(function (c) { return c.fatura_durumu === 'odenecek'; });
+    if (!list.length) return '';
+    return '<div class="card"><h3>Ödenecek Faturalar (' + list.length + ')</h3>' +
+      '<p class="muted small-txt" style="margin-bottom:10px;">Faturayı ödediğiniz gün <strong>Ödedim</strong> düğmesine basın. Dairelere ikinci kez borç yazılmaz.</p>' +
+      list.map(function (c) {
+        return '<form class="bekleyen-fatura" onsubmit="App.handlePayBill(event, \'' + Utils.escapeJsAttr(c.id) + '\')">' +
+          '<p><strong>' + Utils.escapeHtml(c.kalem_turu) + ' · ' + Utils.formatTL(c.toplam_tutar) + '</strong><br><span class="muted small-txt">' + Utils.formatPeriod(c.donem) + (c.aciklama ? ' · ' + Utils.escapeHtml(c.aciklama) : '') + '</span></p>' +
+          '<div class="form-group"><label>Hangi gün ödendi?</label><input name="tarih" type="date" class="input-text" value="' + Utils.todayStr() + '" required></div>' +
+          renderFileDropzone('foto', 'Fatura veya makbuz fotoğrafı (varsa)', 'bill-' + c.id) +
+          '<button type="submit" class="btn btn-primary btn-block">Ödedim</button>' +
+          '</form>';
+      }).join('') +
+      '</div>';
+  }
+
+  function renderLateFee(dash) {
+    const st = dash.settings || {};
+    let html = '';
+    if (hasPerm(dash, 'kurulum_tema')) {
+      const acik = st.GECIKME_AKTIF === 'evet';
+      const tl = st.GECIKME_TIPI === 'tl';
+      html += '<div class="card"><h3>Gecikme Zammı ' + (acik ? '<span class="badge badge-success">Açık</span>' : '<span class="badge badge-neutral">Kapalı</span>') + '</h3>' +
+        '<p class="muted small-txt" style="margin-bottom:10px;">Açıkken, parasını geç ödeyenin borcuna kendiliğinden eklenir ve telefonuna bildirim gider. Açtığınız günden önceki borçlara işlemez.</p>' +
+        '<form onsubmit="App.handleSaveLateFee(event)">' +
+        '<label class="secim-satiri"><input type="checkbox" name="aktif"' + (acik ? ' checked' : '') + '> <strong>Gecikme zammı uygulansın</strong></label>' +
+        '<div class="form-group"><label>Son ödeme gününden kaç gün sonra eklensin?</label><input name="gun" type="number" min="1" max="60" class="input-text" value="' + Utils.escapeHtml(st.GECIKME_GUN || '3') + '" required></div>' +
+        '<div class="form-row">' +
+        '<div class="form-group"><label>Nasıl eklensin?</label><select name="tip" class="input-select"><option value="yuzde"' + (tl ? '' : ' selected') + '>Borcun yüzdesi (%)</option><option value="tl"' + (tl ? ' selected' : '') + '>Sabit para (TL)</option></select></div>' +
+        '<div class="form-group"><label>Kaç?</label><input name="deger" type="text" inputmode="decimal" class="input-text" value="' + Utils.escapeHtml(String(st.GECIKME_DEGER || '5').replace('.', ',')) + '" required></div>' +
+        '</div>' +
+        '<label class="secim-satiri"><input type="checkbox" name="tekrar"' + (st.GECIKME_TEKRAR === 'evet' ? ' checked' : '') + '> Ödenmezse her 30 günde bir yeniden eklensin</label>' +
+        '<div class="help-note-box">Kanun (Kat Mülkiyeti m.20) gecikilen günler için aylık en çok %5’e izin verir. Daha yüksek oran veya sabit para itiraza uğrayabilir.</div>' +
+        '<button type="submit" class="btn btn-primary btn-block">Zam Ayarını Kaydet</button>' +
+        '</form></div>';
+    }
+    const zamlar = (dash.lateFees || []).slice().sort(function (a, b) { return String(b.tarih).localeCompare(String(a.tarih)) || a.daire_no - b.daire_no; });
+    if (zamlar.length) {
+      html += '<div class="card table-card"><div class="card-header"><h3>Eklenen Gecikme Zamları (' + zamlar.length + ')</h3></div>' +
+        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Daire</th><th>Ay</th><th class="text-right">Zam</th><th class="text-right">İşlem</th></tr></thead><tbody>' +
+        zamlar.slice(0, 100).map(function (z) {
+          return '<tr><td><strong>Daire ' + Number(z.daire_no) + '</strong></td><td>' + Utils.formatPeriod(z.donem) + '</td><td class="text-right">' + Utils.formatTL(z.tutar) + '</td>' +
+            '<td class="text-right">' + (hasPerm(dash, 'odeme_sil') ? '<button type="button" class="btn btn-danger btn-xs" onclick="App.handleDeleteLateFee(\'' + Utils.escapeJsAttr(z.id) + '\')">Sil</button>' : '') + '</td></tr>';
+        }).join('') +
+        '</tbody></table></div></div>';
+    }
+    return html;
+  }
+
   function renderExpensesAdminTab(dash) {
     const expRows = (dash.expenses || []).map(function (g) {
       return (
@@ -752,32 +773,42 @@ window.UiAdmin = (function () {
     }).join('');
 
     return (
-      '<div class="grid-2">' +
-      '  <div class="card">' +
-      '    <h3>Bina Faturası / Ortak Gider Ekle</h3>' +
-      '    <p class="muted small-txt" style="margin-bottom:10px;">Fotoğraflar telefonda otomatik ~120 KB\'a sıkıştırılıp Google Drive\'a yüklenir.</p>' +
-      '    <form onsubmit="App.handleAddExpense(event)">' +
+      renderPendingBills(dash) +
+      '<div class="card">' +
+      '    <h3>Para İşlemi Ekle</h3>' +
+      '    <form id="charge-item-form" onsubmit="App.handleAddChargeItem(event)">' +
+      '      <p class="islem-soru">Ne yapmak istiyorsunuz?</p>' +
+      '      <div class="islem-secim">' +
+      [['borc', '💰', 'Aidat isteyeceğim', 'Her daireye borç yazılır.'],
+       ['odenecek', '⏳', 'Fatura geldi, daha ödenmedi', 'Dairelerden para toplanacak, fatura sonra ödenecek.'],
+       ['ikisi', '🧾', 'Fatura ödendi, parası dairelerden toplanacak', 'Tutar dairelere bölünür. Örnek: ortak elektrik faturası.'],
+       ['gider', '👛', 'Kasadaki paradan ödendi', 'Dairelerden para istenmez. Örnek: görevli maaşı, ampul.']
+      ].map(function (x) {
+        return '<label><input type="radio" name="islem" value="' + x[0] + '" onchange="App.onIslemChange(this.value)" required>' +
+          '<span aria-hidden="true">' + x[1] + '</span><div><strong>' + x[2] + '</strong><small>' + x[3] + '</small></div></label>';
+      }).join('') +
+      '      </div>' +
+      '      <div id="ci-alanlar" class="hidden">' +
+      '      <div class="form-group"><label id="ci-tur-label">Ne için?</label><select name="kalem_turu" id="ci-tur" class="input-select" onchange="App.onChargeTypeChange(this)"></select></div>' +
+      '      <div id="ci-ozel-tur-wrap" class="hidden">' +
+      '        <div class="form-group"><label>Adını yazın</label><input name="ozel_tur" type="text" class="input-text" placeholder="Örn: Çatı tamiri"></div>' +
+      '        <div class="form-group"><label>Bunu kim öder?</label><select name="gider_tipi" id="ci-gider-tipi" class="input-select"><option value="İşletme (Kiracı/Sakin)">Dairede oturan</option><option value="Demirbaş (Ev Sahibi)">Ev sahibi</option></select></div>' +
+      '      </div>' +
+      '      <div class="form-group ci-bolme"><label id="ci-tutar-label">Kaç TL?</label><input id="ci-toplam" name="toplam_tutar" type="text" inputmode="decimal" data-money class="input-text" oninput="App.recalcChargeSplit(\'toplam\')"></div>' +
+      '      <div class="form-group ci-aidat"><label>Her daire kaç TL ödeyecek?</label><input id="ci-daire-basi" name="daire_basi_tutar" type="text" inputmode="decimal" data-money class="input-text" placeholder="Örn: 750" oninput="App.recalcChargeSplit(\'daire_basi\')"></div>' +
+      '      <input type="hidden" id="ci-giris-modu" name="giris_modu" value="daire_basi">' +
+      '      <div id="ci-split-preview" class="split-preview-box ci-borc"></div>' +
       '      <div class="form-row">' +
-      '        <div class="form-group"><label>Dönem</label><input name="donem" type="month" class="input-text" value="' + Utils.currentMonthKey() + '" required></div>' +
-      '        <div class="form-group"><label>Fatura Tarihi</label><input name="tarih" type="date" class="input-text" value="' + Utils.todayStr() + '" required></div>' +
+      '        <div class="form-group"><label>Hangi ay için?</label><input name="donem" type="month" class="input-text" value="' + Utils.currentMonthKey() + '" required></div>' +
+      '        <div class="form-group ci-borc"><label>Ayın kaçına kadar ödensin?</label><input name="son_odeme_gunu" type="number" min="1" max="28" class="input-text" value="' + Utils.escapeHtml((dash.settings && dash.settings.SON_ODEME_GUNU) || '15') + '"></div>' +
+      '        <div class="form-group ci-gider"><label>Hangi gün ödendi?</label><input name="fatura_tarihi" type="date" class="input-text" value="' + Utils.todayStr() + '"></div>' +
       '      </div>' +
-      '      <div class="form-row">' +
-      '        <div class="form-group"><label>Fatura / Gider Türü</label><select name="kategori" class="input-select" onchange="App.onExpenseCatChange(this)"><option>Doğalgaz Faturası</option><option>Elektrik Faturası</option><option>Su Faturası</option><option>Demirbaş</option><option>Görevli Maaş & SGK</option><option>Asansör Bakım</option><option>Temizlik & Sarf</option><option>Bina Sigortası</option><option>Diğer</option></select></div>' +
-      '        <div class="form-group"><label>Gider Tipi</label><select id="exp-gider-tipi" name="gider_tipi" class="input-select"><option>İşletme (Kiracı/Sakin)</option><option>Demirbaş (Ev Sahibi)</option></select></div>' +
+      '      <div class="ci-gider">' + renderFileDropzone('foto', 'Fatura veya fişin fotoğrafı (varsa)', 'ci-doc') + '</div>' +
+      '      <div class="form-group"><label>Not (yazmasanız da olur)</label><input name="aciklama" type="text" class="input-text"></div>' +
+      '      <button type="submit" class="btn btn-primary btn-lg btn-block">Kaydet</button>' +
       '      </div>' +
-      '      <div class="form-row">' +
-      '        <div class="form-group"><label>Toplam Tutar (TL)</label><input name="tutar" type="text" inputmode="decimal" data-money class="input-text" oninput="App.updateExpenseSplitPreview(this.value)" required></div>' +
-      '      </div>' +
-      renderFileDropzone('foto', 'Fatura / Harcama Belgesi Yükle (PDF, JPG, JPEG, PNG, WEBP)', 'exp-doc') +
-      '      <div id="exp-split-preview" class="split-preview-box hidden"></div>' +
-      '      <div class="form-group"><label>Açıklama</label><input name="aciklama" type="text" class="input-text" placeholder="Örn: Aralık 2026 ortak elektrik faturası" required></div>' +
-      '      <div class="form-group" style="display:flex;align-items:center;gap:8px;">' +
-      '        <input id="exp-split-cb" name="tahakkuka_bol" type="checkbox" style="width:17px;height:17px;">' +
-      '        <label for="exp-split-cb" style="margin:0;cursor:pointer;font-size:0.84rem;">Bu tutarı <strong>51 daireye yukarı yuvarlayarak böl</strong> ve dönem borcuna (tahakkuka) ekle</label>' +
-      '      </div>' +
-      '      <button type="submit" class="btn btn-primary btn-block">Faturayı Kaydet</button>' +
       '    </form>' +
-      '  </div>' +
+      '</div>' +
 
       '  <div class="card">' +
       '    <h3>Aylık Banka Ekstresi Doğrulaması Ekle</h3>' +
@@ -785,16 +816,19 @@ window.UiAdmin = (function () {
       '    <form onsubmit="App.handleAddBankStatement(event)">' +
       '      <div class="form-row">' +
       '        <div class="form-group"><label>Dönem</label><input name="donem" type="month" class="input-text" value="' + Utils.currentMonthKey() + '" required></div>' +
-      '        <div class="form-group"><label>Bankadaki Gerçek Bakiye (TL)</label><input name="banka_bakiyesi" type="text" inputmode="decimal" data-money class="input-text" required></div>' +
+      '        <div class="form-group"><label>Banka Bakiyesi (TL)</label><input name="banka_bakiyesi" type="text" inputmode="decimal" data-money class="input-text" required></div>' +
       '      </div>' +
       '      <div class="form-group"><label>Açıklama / Not</label><input name="notlar" type="text" class="input-text" placeholder="Örn: Ziraat Bankası ay sonu kapanış ekstresi"></div>' +
       renderFileDropzone('foto', 'Banka Ekstresi Belgesi (PDF, JPG, PNG, WEBP)', 'stmt-doc') +
       '      <button type="submit" class="btn btn-accent btn-block">Ekstreyi Yayınla</button>' +
       '    </form>' +
       '  </div>' +
-      '</div>' +
 
-      '<div class="card table-card"><div class="card-header"><h3>Kayıtlı Bina Faturaları</h3></div>' +
+      renderLateFee(dash) +
+
+      renderChargeItems(dash) +
+
+      '<div class="card table-card"><div class="card-header"><h3>Ödenen Faturalar ve Giderler</h3></div>' +
       '<div class="table-wrap"><table class="data-table"><thead><tr><th>Tarih</th><th>Kategori</th><th>Açıklama</th><th class="text-right">Tutar</th><th class="text-right">İşlem</th></tr></thead><tbody>' +
       (expRows || '<tr><td colspan="5" class="text-center muted">Kayıt yok.</td></tr>') +
       '</tbody></table></div></div>'

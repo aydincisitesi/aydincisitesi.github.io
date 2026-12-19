@@ -90,9 +90,9 @@ var Bugun = (function () {
     var body = '<div class="form-group"><label>Ay</label><input type="month" class="input-text" value="' + esc(secim) + '" onchange="if(this.value)Bugun.openMonth(this.value)"></div>';
 
     if (!from) {
-      body += '<div class="help-note-box">Kopyalanacak önceki ay yok. İlk ayı "Ödeme İşle &amp; Dönem Kalemleri" bölümünden girin.</div>';
+      body += '<div class="help-note-box">Kopyalanacak önceki ay yok. İlk ayı "Bina Giderleri, Aidat &amp; Ekstre" bölümünden girin.</div>';
     } else if (!src.length) {
-      body += '<div class="help-note-box">Bu ayın bütün kalemleri girilmiş. Başka bir fatura için "Ödeme İşle &amp; Dönem Kalemleri" bölümünü kullanın.</div>';
+      body += '<div class="help-note-box">Bu ayın bütün kalemleri girilmiş. Başka bir fatura için "Bina Giderleri, Aidat &amp; Ekstre" bölümünü kullanın.</div>';
     } else {
       var rows = src.map(function (k, i) {
         var isAidat = String(k.kalem_turu).toLowerCase() === 'aidat';

@@ -486,6 +486,8 @@ body {
 .form-group { margin-bottom: 12px; flex: 1; }
 .form-group label { display: block; font-size: 0.84rem; font-weight: 600; color: var(--navy-800); margin-bottom: 5px; }
 .form-row { display: flex; gap: 12px; flex-wrap: wrap; }
+/* Etiket iki satıra taşsa da yan yana kutular aynı hizada kalır. */
+.form-row > .form-group { display: flex; flex-direction: column; justify-content: flex-end; }
 .form-grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: center; }
 .inline-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .inline-form .input-text { flex: 1; min-width: 180px; }
@@ -1210,3 +1212,17 @@ details.card summary { cursor: pointer; min-height: 32px; }
 #install-guide-modal.open { z-index: 2600; }
 .onay-satir { display: flex; gap: 10px; align-items: center; margin: 4px 0 12px; }
 .onay-satir input { width: 22px; height: 22px; flex: none; }
+
+/* Para işlemi: üç büyük seçim düğmesi */
+.islem-soru { font-weight: 700; font-size: 1.05rem; margin: 6px 0 10px; }
+.islem-secim { display: grid; gap: 10px; margin-bottom: 16px; }
+.islem-secim label { display: flex; gap: 12px; align-items: center; border: 2px solid var(--border); border-radius: var(--radius); padding: 14px; cursor: pointer; }
+.islem-secim label:has(input:checked) { border-color: var(--accent); background: var(--surface-tint); }
+.islem-secim input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+.islem-secim span { font-size: 1.6rem; }
+.islem-secim strong { display: block; font-size: 1.02rem; line-height: 1.35; }
+.islem-secim small { display: block; font-size: 0.9rem; opacity: 0.8; }
+
+.secim-satiri { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; cursor: pointer; }
+.secim-satiri input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+.bekleyen-fatura { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }

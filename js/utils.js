@@ -377,7 +377,7 @@ window.Utils = (function () {
     return rem === 1;
   }
 
-  function analyzeResidentLedger(ledger, oncekiDevir, defaultDueDay, icraEsikAy, gecikmeOran) {
+  function analyzeResidentLedger(ledger, oncekiDevir, defaultDueDay, icraEsikAy, gecikmeOran, zam) {
     const threshold = Math.max(1, Number(icraEsikAy || 3));
     const rate = Number(gecikmeOran || 5);
     const overdueItems = [];
@@ -418,13 +418,21 @@ window.Utils = (function () {
       }
     });
 
+    const overdueCount = overdueItems.length;
+    // Eklenmiş gecikme zammı ayrı satırdır; dönem sayısına girmez.
+    const zamKalan = Number((zam && zam.ceza_kalan) || 0);
+    if (zamKalan > 0) {
+      overdueItems.push({
+        donem: 'Gecikme Zammı', label: 'Gecikme Zammı', dueDate: '', daysOverdue: 0,
+        toplam_borc: Number(zam.ceza_toplam || 0), odenen: Number(zam.ceza_toplam || 0) - zamKalan, kalan: zamKalan, isPartial: false
+      });
+    }
+
     const overdueTotal = overdueItems.reduce(function (s, x) { return s + Number(x.kalan || 0); }, 0);
     const upcomingTotal = upcomingItems.reduce(function (s, x) { return s + Number(x.kalan || 0); }, 0);
-    const overdueCount = overdueItems.length;
-
     let legalLevel = 'temiz'; // temiz | yaklasan | uyari | icra_esigi
     if (overdueCount >= threshold) legalLevel = 'icra_esigi';
-    else if (overdueCount > 0) legalLevel = 'uyari';
+    else if (overdueItems.length > 0) legalLevel = 'uyari';
     else if (upcomingTotal > 0) legalLevel = 'yaklasan';
 
     // Estimated informational KMK m.20 delay fee (daily pro-rata of monthly %5)
@@ -443,7 +451,7 @@ window.Utils = (function () {
       threshold,
       rate,
       legalLevel,
-      estimatedDelayFee: Math.round(estimatedDelayFee * 100) / 100
+      estimatedDelayFee: Number((zam && zam.ceza_toplam) || 0) > 0 ? 0 : Math.round(estimatedDelayFee * 100) / 100
     };
   }
 
@@ -528,6 +536,10 @@ window.Utils = (function () {
     { value: 'Elektrik Faturası', label: 'Elektrik Faturası (Ortak)',   defaultGiderTipi: 'İşletme (Kiracı/Sakin)', defaultMode: 'toplam' },
     { value: 'Su Faturası',       label: 'Su Faturası (Ortak)',         defaultGiderTipi: 'İşletme (Kiracı/Sakin)', defaultMode: 'toplam' },
     { value: 'Demirbaş',          label: 'Demirbaş / Büyük Onarım',     defaultGiderTipi: 'Demirbaş (Ev Sahibi)',   defaultMode: 'toplam' },
+    { value: 'Görevli Maaş & SGK', label: 'Görevli Maaş & SGK', defaultGiderTipi: 'İşletme (Kiracı/Sakin)', defaultMode: 'toplam' },
+    { value: 'Asansör Bakım', label: 'Asansör Bakım', defaultGiderTipi: 'İşletme (Kiracı/Sakin)', defaultMode: 'toplam' },
+    { value: 'Temizlik & Sarf', label: 'Temizlik & Sarf', defaultGiderTipi: 'İşletme (Kiracı/Sakin)', defaultMode: 'toplam' },
+    { value: 'Bina Sigortası', label: 'Bina Sigortası', defaultGiderTipi: 'İşletme (Kiracı/Sakin)', defaultMode: 'toplam' },
     { value: 'Diğer',             label: 'Diğer (Özel Kalem)',          defaultGiderTipi: 'İşletme (Kiracı/Sakin)', defaultMode: 'toplam' }
   ];
 
