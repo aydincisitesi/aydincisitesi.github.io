@@ -672,9 +672,11 @@ window.UiAdmin = (function () {
 
     // MODE 1: ÖDEME DEFTERİ & LİNKLER (ARTIK TELEFON SÜTUNU İLE)
     const rows = filtered.map(function (d) {
-      const magicLink = baseUrl + '?t=' + encodeURIComponent(d.token || '');
-      const ownerLink = baseUrl + '?t=' + encodeURIComponent(d.ev_sahibi_token || '');
-      const waMsg = 'Merhaba ' + (d.sakin_adi || ('Daire ' + d.daire_no)) + ', Aydıncı Sitesi şeffaf gelir-gider ve aidat takip uygulamanıza aşağıdaki kişisel linkten şifre girmeden tek tıkla giriş yapabilirsiniz:\n' + magicLink + '\n(Yedek PIN kodunuz: ' + d.pin + ')';
+      // Sakine gönderilen bağlantı yükleme sayfasıdır.
+      const indirUrl = baseUrl.replace(/\/$/, '') + '/indir.html?t=';
+      const magicLink = indirUrl + encodeURIComponent(d.token || '');
+      const ownerLink = indirUrl + encodeURIComponent(d.ev_sahibi_token || '');
+      const waMsg = 'Merhaba ' + (d.sakin_adi || ('Daire ' + d.daire_no)) + ', Aydıncı Sitesi şeffaf gelir-gider ve aidat takip uygulamanıza aşağıdaki kişisel linkten yükleyebilirsiniz (linke dokunup adımları izleyin):\n' + magicLink + '\n(Yedek PIN kodunuz: ' + d.pin + ')';
       const remindMsg = buildAutoPersonalWaMessage(dash, d);
       const fmtTel = Utils.formatPhone(d.telefon);
       const fmtOwnerTel = Utils.formatPhone(d.ev_sahibi_tel);
@@ -1106,8 +1108,8 @@ window.UiAdmin = (function () {
     let tableHtml = '';
     if (filter === 'girmeyenler') {
       const missingRows = neverLoggedApts.map(function (d) {
-        const magicLink = baseUrl + '?t=' + encodeURIComponent(d.token || '');
-        const waMsg = 'Merhaba ' + (d.sakin_adi || ('Daire ' + d.daire_no)) + ', Aydıncı Sitesi uygulamasına aşağıdaki kişisel linkten tek tıkla giriş yapıp ana ekranınıza ekleyebilirsiniz:\n' + magicLink + '\n(Yedek PIN: ' + d.pin + ')';
+        const magicLink = baseUrl.replace(/\/$/, '') + '/indir.html?t=' + encodeURIComponent(d.token || '');
+        const waMsg = 'Merhaba ' + (d.sakin_adi || ('Daire ' + d.daire_no)) + ', Aydıncı Sitesi uygulamasını aşağıdaki kişisel linkten yükleyebilirsiniz (linke dokunup adımları izleyin):\n' + magicLink + '\n(Yedek PIN: ' + d.pin + ')';
         return (
           '<tr>' +
           '  <td><strong>Daire ' + d.daire_no + '</strong><div class="muted small-txt">' + Utils.escapeHtml(d.kat) + '</div></td>' +
@@ -1193,6 +1195,7 @@ window.UiAdmin = (function () {
       '<div class="card">' +
       '  <h3>Yönetim Devri & Tam Arşiv Yedeği</h3>' +
       '  <p class="muted" style="margin:6px 0 12px;">Yöneticilik devrinde veya aylık arşivleme için tüm gelir-gider, daire bakiyesi ve işlem kayıtlarını tek tıkla indirebilirsiniz.</p>' +
+      '  <p class="muted" style="margin:0 0 12px;">Ayrıca tüm kayıtların bir kopyası her pazar sabahı Google Drive\'daki <strong>Aydinci_Sitesi_Yedekler</strong> klasörüne kendiliğinden alınır (son 8 yedek saklanır).</p>' +
       '  <div class="btn-group">' +
       '    <button class="btn btn-primary" onclick="App.exportBackupJson()">Tam Yedek İndir (JSON)</button>' +
       '    <button class="btn btn-outline" onclick="App.exportPaymentsCsv()">Ödemeler Tablosu (Excel/CSV)</button>' +

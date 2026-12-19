@@ -749,7 +749,7 @@ var Gonder = (function () {
     var one = '';
     if (d) {
       var phone = waPhone(d.telefon);
-      var msg = 'Merhaba, ' + siteName() + ' Daire ' + d.daire_no + ' uygulama yükleme linkiniz (dokunun ve adımları izleyin):\n' + installLink(d.token) + '\nBu linki başkasıyla paylaşmayın.';
+      var msg = 'Merhaba, ' + siteName() + ' Daire ' + d.daire_no + ' uygulama yükleme linkiniz (dokunun ve adımları izleyin):\n' + installLink(d.token) + (d.pin ? '\nGiriş şifreniz: *' + d.pin + '*' : '') + '\nBu linki başkasıyla paylaşmayın.';
       one = '<div style="text-align:center;"><img class="qr-preview" alt="Daire ' + d.daire_no + ' QR kartı"></div>' +
         '<button class="btn btn-accent btn-block" onclick="Gonder.downloadCard(' + d.daire_no + ', true)">Kartı WhatsApp\'tan Paylaş</button>' +
         '<div class="btn-group" style="margin-top:8px;"><button class="btn btn-outline btn-sm" onclick="Gonder.downloadCard(' + d.daire_no + ')">Kartı İndir</button>' +

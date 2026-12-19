@@ -89,28 +89,28 @@ var GRUP = {
   ] },
   android: { ad: 'Android telefon', isler: [
     { ad: '📲 Android telefona kurulum', a: [
-      ['Adresi <b>Chrome</b> ile açın, alttaki <b>Dairem</b>\'e dokunun.', 'anasayfa'],
-      ['Daire numaranızı seçin, şifrenizi yazın, <b>Daireme Giriş Yap</b>\'a dokunun.', 'giris'],
-      ['İlk girişte onay kutusunu işaretleyip telefonunuzu yazın, <b>Kaydet ve Devam Et</b>\'e dokunun.', 'onay'],
-      ['<b>Ana Ekrana Ekle</b>\'ye dokunun. Düğme yoksa sağ üstte <b>⋮</b> → <b>Ana ekrana ekle</b>.', 'kur_android'],
+      ['Size gönderilen bağlantıya dokunun. WhatsApp içinde açılırsa sağ üstte <b>⋮</b> → <b>Chrome\'da aç</b>. Sonra <b>Uygulamayı Yükle</b>\'ye dokunun.', 'kur_yukle'],
       ['Telefonunuz küçük bir pencere açar. <b>Yükle</b>\'ye dokunun.', null, 'Telefonunuzun penceresi', '📱'],
-      ['Sayfayı kapatın. Telefonunuzun ekranındaki bu simgeye dokunun.', null, 'Telefonunuzun ekranı', IKON],
+      ['<b>Devam Et</b>\'e dokunun. Sonraki açılışlarda ana ekrandaki simgeyi kullanabilirsiniz.', 'kur_devam'],
+      ['Giriş ekranı çıkarsa daire numaranızı seçin, şifrenizi yazın, <b>Daireme Giriş Yap</b>\'a dokunun.', 'giris'],
+      ['İlk girişte onay kutusunu işaretleyip telefonunuzu yazın, <b>Kaydet ve Devam Et</b>\'e dokunun.', 'onay'],
       SON
     ] }
   ] },
   iphone: { ad: 'iPhone', isler: [
     { ad: '📲 iPhone\'a kurulum', a: [
-      ['Adresi <b>Safari</b> ile açın. Alttaki <b>Paylaş</b> simgesine (yukarı oklu kare) dokunun. Yoksa önce <b>•••</b>', null, 'Safari', '⬆️'],
+      ['Size gönderilen bağlantıyı <b>Safari</b> ile açın. Alttaki <b>Paylaş</b> simgesine (yukarı oklu kare) dokunun. Yoksa önce <b>•••</b>', null, 'Safari', '⬆️'],
       ['Listeyi yukarı kaydırın, <b>Ana Ekrana Ekle</b>\'ye dokunun.', null, 'Safari', '➕'],
       ['Sağ üstteki <b>Ekle</b> yazısına dokunun.', null, 'Safari', '✅'],
       ['Safari\'yi kapatın. Ekranınızdaki bu simgeye dokunun.', null, 'Telefonunuzun ekranı', IKON],
-      ['Daire numaranız ve şifrenizle <b>bir kez daha</b> girin.', 'giris'],
+      ['Daire numaranızı seçin, şifrenizi yazın, <b>Daireme Giriş Yap</b>\'a dokunun. Şifreniz size gelen mesajda veya kartta yazar.', 'giris'],
+      ['İlk girişte onay ekranı çıkarsa kutuyu işaretleyip telefonunuzu yazın, <b>Kaydet ve Devam Et</b>\'e dokunun.', 'onay'],
       SON
     ] }
   ] }
 };
 /* Kurulum pencerelerinin görüntüleri kare ölçülü; düğme yerleri sabit. */
-var EK = { kur_android: ['img/kur_android.png', 500, 320, [7.2, 41.9, 85.6, 13.8]], kur_izin: ['img/kur_izin.png', 500, 350, [7.2, 38.6, 85.6, 12.6]] };
+var EK = { kur_yukle: ['img/kur_yukle.jpg', 585, 840, [8.97, 61.34, 82.05, 11.43]], kur_devam: ['img/kur_devam.jpg', 585, 840, [4.1, 40.8, 91.79, 12.05]], kur_izin: ['img/kur_izin.png', 500, 350, [7.2, 38.6, 85.6, 12.6]] };
 
 var istek = (new URLSearchParams(location.search).get('r') || 'sakin,gorevli,yonetim').split(',').filter(function (r) { return GRUP[r]; });
 var gomulu = window.parent !== window;

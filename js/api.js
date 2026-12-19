@@ -542,7 +542,7 @@ const yeniPin = function () {
     };
     const tanidik = function () {
       const no = Number(p.daire_no), r = kurtar[no];
-      if (!r || !r.ilk_giris) throw new Error('Daire ' + no + ' henüz ilk girişini yapmamış. Önce size verilen şifreyle en az bir kez giriş yapın.');
+      if (!r || !r.ilk_giris) throw new Error('Daire ' + no + ' için henüz hiç giriş yapılmamış. Size gönderilen linke veya daire QR kartınıza bir kez dokunun.');
       if (!p.cihaz || (r.anahtarlar || []).indexOf(p.cihaz) === -1) throw new Error('Bu telefon tanınmıyor. Daire QR kartınızı okutun, sonra "Şifremi Değiştir"e dokunun.');
       return no;
     };
@@ -590,7 +590,7 @@ if (action === 'forgot_check') { tanidik(); return { tanindi: true }; }
       const d = auth.daire;
       const dNoK = Number(d.daire_no);
 let anahtar = '';
-      if (!p.token && auth.subRole === 'sakin') {
+      if (auth.subRole === 'sakin') {
         const r = (kurtar[dNoK] = kurtar[dNoK] || {});
         const liste = r.anahtarlar || [];
         if (!p.cihaz || liste.indexOf(p.cihaz) === -1) {
@@ -1382,7 +1382,22 @@ let anahtar = '';
     try { localStorage.removeItem(OTURUM_KEY + tur); } catch (e) {}
   }
 
+  // Sakinin telefonu tanınsın diye (Şifremi Unuttum) girişte cihaz anahtarı gönderilir ve saklanır.
   async function send(action, payload) {
+    if (action !== 'resident_login') return ilet(action, payload);
+    const son = localStorage.getItem('aydinci_cihaz_son');
+    const cihaz = (payload && payload.cihaz) || (son && localStorage.getItem('aydinci_cihaz_' + son)) || '';
+    const data = await ilet(action, Object.assign({}, payload, { cihaz: cihaz }));
+    if (data.daire.sub_role === 'sakin') {
+      try {
+        if (data.cihaz_anahtari) localStorage.setItem('aydinci_cihaz_' + data.daire.daire_no, data.cihaz_anahtari);
+        localStorage.setItem('aydinci_cihaz_son', data.daire.daire_no);
+      } catch (e) {}
+    }
+    return data;
+  }
+
+  async function ilet(action, payload) {
     if (isDemo()) {
       demoValidate(action, payload || {});
       return demoRequest(action, payload);

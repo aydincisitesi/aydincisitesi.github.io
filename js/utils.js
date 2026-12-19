@@ -184,7 +184,7 @@ window.Utils = (function () {
       return window.APP_CONFIG.PUBLIC_BASE_URL.replace(/\/$/, '');
     }
     if (window.location.protocol === 'file:') return window.location.href.split('?')[0];
-    return window.location.origin + window.location.pathname;
+    return window.location.origin + window.location.pathname.replace(/index\.html$/, '');
   }
 
   function qrImageUrl(data) {
