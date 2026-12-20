@@ -1,7 +1,6 @@
 window.App = (function () {
   const RES_TOKEN_KEY = 'aydinci_res_token_v1';
   const STAFF_TOKEN_KEY = 'aydinci_staff_token_v1';
-  const FONT_KEY = 'aydinci_large_font_v1';
   const NOTIF_SEEN_KEY = 'aydinci_notif_seen_v6';
   const DEVICE_ID_KEY = 'aydinci_device_id_v6';
   const PWA_INSTALLED_KEY = 'aydinci_pwa_installed_v6';
@@ -39,11 +38,7 @@ window.App = (function () {
   };
 
   async function init() {
-    // Büyük yazı modu geri yükle
-    if (localStorage.getItem(FONT_KEY) === '1') {
-      document.documentElement.classList.add('large-font');
-    }
-    updateFontButtonLabel();
+    localStorage.removeItem('aydinci_large_font_v1'); // kaldırılan "A+ Büyüt" ayarı
 
     // Service Worker kaydı
     if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
@@ -211,18 +206,9 @@ window.App = (function () {
     if (el) el.classList.add('hidden');
   }
 
-  function updateFontButtonLabel() {
-    const btn = document.getElementById('font-toggle-btn');
-    if (!btn) return;
-    const active = document.documentElement.classList.contains('large-font');
-    btn.textContent = active ? 'A− Normal' : 'A+ Büyüt';
-  }
-
-  function toggleLargeFont() {
-    const active = document.documentElement.classList.toggle('large-font');
-    localStorage.setItem(FONT_KEY, active ? '1' : '0');
-    updateFontButtonLabel();
-    Utils.toast(active ? 'Yazılar büyütüldü.' : 'Normal yazı boyutuna dönüldü.');
+  function kaydir(id) {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function openHelpModal() {
@@ -1997,7 +1983,7 @@ window.App = (function () {
   }
 
   return {
-    state, init, rerender: render, openDekont, switchTab, toggleLargeFont, openHelpModal, closeHelpModal, handleOnboard, openNotificationsModal, closeNotificationsModal, handleSelectTheme, handleSelectLogo, handleUploadCustomLogo, handleSaveApiOverride, isStandaloneMode, openInstallGuideModal, closeInstallGuideModal, setInstallGuideOs, setIosGuideStep, onFileInputPreview, handleToggleStaffPerm, openNextQueuedWhatsApp, resetWaQueue, shiftCalendarMonth, resetCalendarToday, selectCalendarDate, setCalendarViewMode, setAptViewMode, setAptSearch, toggleAptMissingPhone, handleBulkSavePhones, exportPhonesCsv, setUsageFilter, exportUsageLogsCsv, copyLastShareMessage, clearLastShareMessage, triggerAndroidInstall, dismissIosBanner,
+    state, init, rerender: render, openDekont, switchTab, kaydir, openHelpModal, closeHelpModal, handleOnboard, openNotificationsModal, closeNotificationsModal, handleSelectTheme, handleSelectLogo, handleUploadCustomLogo, handleSaveApiOverride, isStandaloneMode, openInstallGuideModal, closeInstallGuideModal, setInstallGuideOs, setIosGuideStep, onFileInputPreview, handleToggleStaffPerm, openNextQueuedWhatsApp, resetWaQueue, shiftCalendarMonth, resetCalendarToday, selectCalendarDate, setCalendarViewMode, setAptViewMode, setAptSearch, toggleAptMissingPhone, handleBulkSavePhones, exportPhonesCsv, setUsageFilter, exportUsageLogsCsv, copyLastShareMessage, clearLastShareMessage, triggerAndroidInstall, dismissIosBanner,
     changePublicPeriod, setExpenseFilter, setMatrixFilter, setMatrixSearch, setBoardFilter, setAdminSubTab,
     handleResidentLogin, logoutResident, forgotPin, forgotSubmit, openPinChange, pinChangeSubmit, acceptKvkk, handleResidentPaymentSubmit, handleResidentComplaintSubmit, votePoll,
     handleStaffLogin, logoutStaff, shareGeneralReminder, refreshAdmin, handleCreatePeriod, handleAdminRecordPayment, handlePaymentStatus, handleDeletePayment, handleUpdatePlanStatus, onChargeTypeChange, recalcChargeSplit, onIslemChange, handlePayBill, handleSaveLateFee, handleDeleteLateFee, setChargePeriodFilter, handleAddChargeItem, handleDeleteChargeItem, handlePhoneEnterKey, setWaPeriod, setWaSelectedApt, openPersonalWaForApt, openDynamicWhatsApp, resetWaTemplatesToDefault, handleTogglePollStatus, handleChangeStaffPin,

@@ -40,10 +40,6 @@
   --shadow-md: 0 6px 20px rgba(15, 37, 55, 0.08);
 }
 
-html.large-font {
-  --font-size-base: 18.5px;
-}
-
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
@@ -1226,3 +1222,20 @@ details.card summary { cursor: pointer; min-height: 32px; }
 .secim-satiri { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; cursor: pointer; }
 .secim-satiri input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
 .bekleyen-fatura { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }
+
+/* Yönetim sayfaları */
+.bolum-dugmeleri { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.bolum-dugmeleri .btn { flex: 1 1 40%; min-height: 46px; }
+[id^="bol-"] { scroll-margin-top: 130px; }
+.form-baslik { margin: 14px 0 10px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--navy-900); }
+.yetki-ac summary, details.privacy-box summary { cursor: pointer; padding: 8px 0; font-weight: 700; }
+.action-tile .tile-title { font-size: 1.08rem; }
+
+@media (max-width: 640px) {
+  .telefon-tablo, .telefon-tablo tbody, .telefon-tablo tr, .telefon-tablo td { display: block; width: 100%; min-width: 0; }
+  .telefon-tablo thead { display: none; }
+  .telefon-tablo tr { border-bottom: 2px solid var(--border); padding: 10px 14px; }
+  .telefon-tablo td { border: 0; padding: 4px 0; text-align: left; }
+  .telefon-tablo td[data-ad]::before { content: attr(data-ad); display: block; font-size: 0.82rem; font-weight: 700; margin-bottom: 3px; }
+  .telefon-tablo .input-tel-cell { width: 100%; }
+}

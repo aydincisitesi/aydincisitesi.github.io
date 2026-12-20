@@ -107,16 +107,16 @@ window.Utils = (function () {
   }
 
   const STAFF_PERMS = [
-    { key: 'odeme_isle',      label: 'Ödeme İşle & Onayla',             desc: 'Tahsilat kaydı girer, sakin dekontlarını onaylar ve hatırlatma gönderir.' },
-    { key: 'odeme_sil',       label: 'Hatalı Ödeme Silme',              desc: 'Onaylı/bekleyen ödeme kayıtlarını silebilir (kritik yetki).' },
-    { key: 'tahakkuk_fatura', label: 'Fatura, Aidat & Demirbaş (÷51)',  desc: 'Dönem kalemi böler, ortak fatura (PDF/Foto) ve banka ekstresi yükler.' },
-    { key: 'telefon_daire',   label: '52 Daire, Telefon & Linkler',     desc: 'Sakin/malik telefon rehberini düzenler, giriş linki ve PIN yeniler.' },
-    { key: 'borc_hatirlat',   label: 'Borç Hatırlatma Gönder',          desc: 'WhatsApp ile borç hatırlatır. Tek başına açıksa yalnızca borçluları görür; şifre ve giriş linki görmez.' },
-    { key: 'wp_yazdir',       label: 'Bina WhatsApp Grubu & A4 Çıktı',  desc: 'Ortak grup mesajı, sıralı hatırlatma, şablon ve A4/QR çıktı alır.' },
-    { key: 'pano_duyuru',     label: 'Duyuru, Teşekkür & Taziye',       desc: 'Bina panosunda duyuru, gönüllü teşekkür, taziye ve kutlama yayınlar.' },
-    { key: 'ariza_takip',     label: 'Arıza & Şikayet Takibi',          desc: 'Sakin arızalarını görür, yanıt yazar ve çözüldü olarak işaretler.' },
-    { key: 'plan_anket',      label: 'Planlar, Anket & Karar Defteri',  desc: 'Planlanan işler, oylamalar ve karar defteri PDF/belgelerini yönetir.' },
-    { key: 'kurulum_tema',    label: 'Kurulum Logu, Tema & Ayarlar',    desc: 'Kurulum logunu, tema/logo, bina ayarlarını ve tam arşivi yönetir.' }
+    { key: 'odeme_isle',      label: 'Ödeme onaylama ve girme',             desc: 'Dekont onaylar, elden ödeme yazar, hatırlatma gönderir.' },
+    { key: 'odeme_sil',       label: 'Yanlış ödemeyi silme',              desc: 'Kayıtlı ödemeyi silebilir. Dikkatli verin.' },
+    { key: 'tahakkuk_fatura', label: 'Aidat, fatura ve gider',  desc: 'Borç yazar, fatura ve banka bakiyesi girer.' },
+    { key: 'telefon_daire',   label: 'Daireler ve telefonlar',     desc: 'Telefon değiştirir, giriş linki ve şifre yeniler.' },
+    { key: 'borc_hatirlat',   label: 'Borç hatırlatma',          desc: 'Borcu olana mesaj atar. Yalnız bu açıksa şifreleri göremez.' },
+    { key: 'wp_yazdir',       label: 'Grup mesajı ve çıktı',  desc: 'Bina grubuna mesaj, pano ve QR kartı.' },
+    { key: 'pano_duyuru',     label: 'Duyuru yayınlama',       desc: 'Duyuru, teşekkür ve taziye yazar.' },
+    { key: 'ariza_takip',     label: 'Arızalar',          desc: 'Arızayı görür ve cevaplar.' },
+    { key: 'plan_anket',      label: 'Planlanan işler ve anket',  desc: 'İş ekler, oylama açar, karar belgesi yükler.' },
+    { key: 'kurulum_tema',    label: 'Ayarlar ve kayıtlar',    desc: 'Bina bilgileri, görünüm, bildirim ve yedek.' }
   ];
 
   function prepareUploadFile(file, opts) {

@@ -29,7 +29,7 @@ button{font:inherit;font-weight:700;cursor:pointer;border-radius:14px;border:2px
    Görüntüler uygulamanın kendisinden alınır (rehber/img/d_*.jpg), düğme yerleri deneme-adim.js'tedir. */
 var IKON = '<img src="../icon-192.png" alt="Aydıncı Sitesi simgesi">';
 var BORC = [
-  ['<b>Yönetim</b>\'de <b>Borç Hatırlat &amp; Şifre Gönder</b> kutusuna dokunun. (Görevli panelinde bu bölüm doğrudan açıktır.)', 'y_borc'],
+  ['<b>Yönetim</b>\'de <b>Hatırlatma ve Şifre Gönder</b> kutusuna dokunun. (Görevli panelinde bu bölüm doğrudan açıktır.)', 'y_borc'],
   ['Borçlular seçili gelir. <b>WhatsApp ile Hatırlat</b> düğmesine dokunun. (Uygulamayı kuran dairelere hemen altındaki <b>Borçluların Tamamına Bildirim Gönder</b> düğmesiyle tek dokunuşta bildirim de gönderebilirsiniz.)', 'borcbasla'],
   ['Mesaj hazırdır. İsterseniz kutunun içine dokunup düzeltin.', 'mesaj'],
   ['<b>WhatsApp\'ta Aç</b>\'a dokunun.', 'waac'],
@@ -69,20 +69,54 @@ var GRUP = {
   ] },
   yonetim: { ad: 'Yönetim', isler: [
     { ad: '✅ Ödemeyi onaylamak', a: [
-      ['<b>Yönetim</b>\'de <b>Ödeme İşle &amp; Onay</b> kutusuna dokunun.', 'y_odeme'],
+      ['<b>Yönetim</b>\'de <b>Ödeme Onayla / Gir</b> kutusuna dokunun.', 'y_odeme'],
       ['Tutarı banka hesabıyla karşılaştırın. Dekont eklenmişse açıp bakın.', 'dekont'],
       ['Doğruysa <b>Onayla</b>\'ya dokunun. Yanlışsa <b>Reddet</b>.', 'onayla'],
       ['Sakine bildirim gider. İsterseniz <b>WhatsApp\'tan bildir</b>\'e dokunun.', 'wabildir']
     ] },
     { ad: '🔧 Arızaya bakmak ve yanıtlamak', a: ARIZA },
     { ad: '💬 Borç hatırlatma göndermek', a: BORC },
+    { ad: '🧾 Bina gideri eklemek', a: [
+      ['<b>Yönetim</b>\'de <b>Aidat, Fatura ve Gider</b> kutusuna dokunun.', 'y_gider'],
+      ['Ne yapmak istediğinizi seçin. Ampul, görevli maaşı gibi kasadan ödenenler için <b>Kasadaki paradan ödendi</b>. Parası dairelerden toplanacaksa fatura düğmelerinden birini seçin.', 'gid_sec'],
+      ['Ne için olduğunu seçip kaç TL olduğunu yazın. Fişin fotoğrafını ekleyebilirsiniz.', 'gid_tutar'],
+      ['<b>Kaydet</b>\'e dokunun. Çıkan onay sorusuna <b>Tamam</b> deyin.', 'gid_kaydet']
+    ] },
+    { ad: '🛠️ Planlanan iş eklemek', a: [
+      ['<b>Yönetim</b>\'de <b>Planlanan İşler ve Anket</b> kutusuna dokunun.', 'y_plan'],
+      ['İşin adını, yaklaşık tutarını ve ne zaman yapılacağını yazın, <b>İşi Kaydet</b>\'e dokunun.', 'plan_form'],
+      ['İş ilerledikçe aşağıdaki listeden durumunu değiştirin: Planlandı, Devam Ediyor, Tamamlandı.', 'plan_durum']
+    ] },
+    { ad: '🗳️ Anket (oylama) açmak', a: [
+      ['<b>Yönetim</b>\'de <b>Planlanan İşler ve Anket</b> kutusuna dokunun.', 'y_plan'],
+      ['<b>Anket</b> bölümünde soruyu yazın, her satıra bir cevap yazın, <b>Anketi Yayınla</b>\'ya dokunun.', 'anket_form'],
+      ['Sakinler oy verir. Bitirmek için listede <b>Oylamayı Kapat</b>\'a dokunun.', 'anket_kapat']
+    ] },
+    { ad: '🔑 Şifresini unutana yeni şifre', a: [
+      ['<b>Yönetim</b>\'de <b>Hatırlatma ve Şifre Gönder</b> kutusuna dokunun.', 'y_borc'],
+      ['Aşağıda <b>Şifresini Unutana Yeni Şifre</b> düğmesine dokunun.', 'sifre_dugme'],
+      ['Daireyi seçip <b>Yeni Şifre Oluştur</b>\'a dokunun.', 'sifre_sec'],
+      ['<b>WhatsApp\'tan Gönder</b>\'e dokunun. Telefon kayıtlı değilse şifreyi sakine siz söyleyin.', 'sifre_gonder']
+    ] },
+    { ad: '📱 Telefon numarası değiştirmek', a: [
+      ['<b>Yönetim</b>\'de <b>Daireler ve Telefonlar</b> kutusuna dokunun.', 'y_daire'],
+      ['<b>Telefon Numaraları</b> düğmesine dokunun.', 'tel_sekme'],
+      ['Dairenin kutusuna yeni numarayı yazın.', 'tel_yaz'],
+      ['<b>Tüm Telefonları Kaydet</b>\'e dokunun.', 'tel_kaydet']
+    ] },
+    { ad: '👁️ Ödeme listesinde isimler: yıldızlı ya da açık', a: [
+      ['<b>Yönetim</b>\'de <b>Bina Bilgileri</b> kutusuna dokunun.', 'y_bilgi'],
+      ['<b>İsimler nasıl görünsün?</b> kutusundan <b>Yıldızlı</b> ya da <b>Açık yazılsın</b> seçin.', 'liste_sec'],
+      ['<b>Görünümü Kaydet</b>\'e dokunun.', 'liste_kaydet'],
+      ['Sonucu alttaki <b>Ödemeler</b> sayfasında görürsünüz: yıldızlıda isimler gizli yazar.', 'liste_sonuc']
+    ] },
     { ad: '✏️ Grup mesajını düzenleyip paylaşmak', a: [
-      ['<b>Yönetim</b>\'de <b>Bina WhatsApp Grubu &amp; A4 Çıktı</b> kutusuna dokunun.', 'y_grup'],
+      ['<b>Yönetim</b>\'de <b>Grup Mesajı ve Çıktı</b> kutusuna dokunun.', 'y_grup'],
       ['Hazır mesajın içine dokunup istediğiniz yeri değiştirin.', 'grupmetin'],
       ['<b>WhatsApp\'ta Paylaş</b>\'a dokunun, bina grubunu seçip gönderin.', 'gruppaylas']
     ] },
     { ad: '📢 Duyuru yayınlamak ve düzeltmek', a: [
-      ['<b>Yönetim</b>\'de <b>Duyuru, Teşekkür &amp; Taziye Panosu</b> kutusuna dokunun.', 'y_duyuru'],
+      ['<b>Yönetim</b>\'de <b>Duyuru Yayınla</b> kutusuna dokunun.', 'y_duyuru'],
       ['Başlığı ve metni yazın, <b>Panoda Yayınla</b>\'ya dokunun.', 'yayinla'],
       ['Yayınlanan duyuru değiştirilemez. Yanlışsa <b>Sil</b>\'e dokunup doğrusunu yeniden yayınlayın.', 'duyurusil']
     ] }

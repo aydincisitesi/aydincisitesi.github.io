@@ -234,115 +234,38 @@ window.UiAdmin = (function () {
     }
 
     const sections = [];
-    if (role !== 'denetci' && (hasPerm(dash, 'borc_hatirlat') || hasPerm(dash, 'telefon_daire'))) {
-      sections.push({
-        id: 'gonder', group: 'sik', icon: 'chat',
-        title: 'Borç Hatırlat & Şifre Gönder',
-        desc: 'Borçlular otomatik seçilir; kişiye özel WhatsApp mesajı. Sakin değiştirme ve daire QR kartları.',
-        badge: ov.list.length ? ov.list.length + ' Geciken Daire' : 'Gecikme Yok',
-        badgeCls: ov.list.length ? 'badge-danger' : 'badge-success'
-      });
-    }
+    const ekle = function (id, group, icon, title, desc, badge, badgeCls) {
+      sections.push({ id: id, group: group, icon: icon, title: title, desc: desc, badge: badge || '', badgeCls: badgeCls || 'badge-neutral' });
+    };
     if (hasPerm(dash, 'odeme_isle')) {
-      sections.push({
-        id: 'tahsilat', group: 'sik', icon: 'check',
-        title: 'Ödeme İşle & Onay',
-        desc: 'Sakin ödemelerini onaylayın, havale veya elden ödeme girin.',
-        badge: pendingPays > 0 ? (pendingPays + ' Onay Bekliyor') : (ov.list.length > 0 ? (ov.list.length + ' Geciken Daire') : 'Güncel'),
-        badgeCls: pendingPays > 0 ? 'badge-warning' : (ov.list.length > 0 ? 'badge-danger' : 'badge-success')
-      });
+      ekle('tahsilat', 'sik', 'check', 'Ödeme Onayla / Gir', 'Gelen dekontu onaylayın, elden alınan parayı yazın.',
+        pendingPays > 0 ? pendingPays + ' onay bekliyor' : '', 'badge-warning');
     }
     if (hasPerm(dash, 'tahakkuk_fatura')) {
-      sections.push({
-        id: 'giderler', group: 'sik', icon: 'bill',
-        title: 'Bina Giderleri, Aidat & Ekstre',
-        desc: 'Fatura ve gider kaydedin, aidatı dairelere borç yazın, ay sonu banka ekstresini girin.',
-        badge: (dash.expenses || []).length + ' Fatura Kaydı',
-        badgeCls: 'badge-navy'
-      });
+      ekle('giderler', 'sik', 'bill', 'Aidat, Fatura ve Gider', 'Aidat isteyin, fatura ve gider kaydedin, banka bakiyesini girin.');
     }
-    if (hasPerm(dash, 'wp_yazdir')) {
-      sections.push({
-        id: 'duyuru_cikti', group: 'sik', icon: 'chat',
-        title: 'Bina WhatsApp Grubu & A4 Çıktı',
-        desc: 'Tarih/tutar otomatik güncellenen ortak grup mesajı, sıralı kişisel hatırlatma kuyruğu ve A4/QR kartlar.',
-        badge: 'Ortak Grup + Sıralı WA',
-        badgeCls: 'badge-accent'
-      });
+    if (role !== 'denetci' && (hasPerm(dash, 'borc_hatirlat') || hasPerm(dash, 'telefon_daire'))) {
+      ekle('gonder', 'sik', 'chat', 'Hatırlatma ve Şifre Gönder', 'Borcu olana mesaj atın, şifresini unutana yeni şifre verin.',
+        ov.list.length ? ov.list.length + ' daire gecikti' : '', 'badge-danger');
     }
     if (isAuditor || hasPerm(dash, 'ariza_takip')) {
-      sections.push({
-        id: 'arizalar', group: 'sik', icon: 'plan',
-        title: 'Arıza & Şikayet Takibi',
-        desc: 'Sakinlerden gelen arıza bildirimlerini inceleyin, yanıt yazın ve çözüldü olarak işaretleyin.',
-        badge: openComplaints > 0 ? (openComplaints + ' Açık Arıza') : 'Açık Arıza Yok',
-        badgeCls: openComplaints > 0 ? 'badge-warning' : 'badge-success'
-      });
+      ekle('arizalar', 'sik', 'plan', 'Arızalar', 'Gelen arızaya bakın, cevap yazın.',
+        openComplaints > 0 ? openComplaints + ' açık arıza' : '', 'badge-warning');
     }
-
     if (isAuditor || hasPerm(dash, 'telefon_daire')) {
-      const savedPhones = (dash.apartments || []).filter(function (d) { return Boolean(String(d.telefon || '').trim()); }).length;
-      sections.push({
-        id: 'daireler', group: 'diger', icon: 'users',
-        title: isAuditor ? '52 Daire Ödeme Defteri' : '52 Daire, Telefon Rehberi & Linkler',
-        desc: isAuditor ? 'Tüm dairelerin ay ay ödeme ve bakiye durumunu salt okunur inceleyin.' : 'Enter ile hızlı telefon rehberi, borç takibi ve tek tıkla kişisel WhatsApp giriş linkleri.',
-        badge: isAuditor ? 'Salt Okunur' : (savedPhones + ' / ' + (dash.apartments || []).length + ' Tel Kayıtlı'),
-        badgeCls: 'badge-neutral'
-      });
+      ekle('daireler', 'bina', 'users', isAuditor ? 'Daire Ödemeleri' : 'Daireler ve Telefonlar',
+        isAuditor ? 'Her dairenin ay ay ödemesini görün.' : 'Telefon numarası değiştirin, kim ne ödedi görün.');
     }
-    if (hasPerm(dash, 'pano_duyuru')) {
-      sections.push({
-        id: 'pano_yonet', group: 'diger', icon: 'star',
-        title: 'Duyuru, Teşekkür & Taziye Panosu',
-        desc: 'Gönüllü emek teşekkürleri, bina duyuruları, taziye, düğün ve geçmiş olsun paylaşımları.',
-        badge: (dash.announcements || []).length + ' İlan',
-        badgeCls: 'badge-neutral'
-      });
+    if (hasPerm(dash, 'pano_duyuru')) ekle('pano_yonet', 'bina', 'star', 'Duyuru Yayınla', 'Duyuru, teşekkür ve taziye yazın.');
+    if (hasPerm(dash, 'plan_anket')) ekle('planlar', 'bina', 'bill', 'Planlanan İşler ve Anket', 'Yapılacak işleri yazın, oylama açın, karar belgesi ekleyin.');
+    if (hasPerm(dash, 'wp_yazdir')) ekle('duyuru_cikti', 'bina', 'chat', 'Grup Mesajı ve Çıktı', 'Bina grubuna mesaj, asansör panosu ve QR kartları.');
+    if (isOwner || hasPerm(dash, 'kurulum_tema')) {
+      ekle('yetki_ayar', 'ayar', 'sliders', isOwner ? 'Bina Bilgileri ve Yetkiler' : 'Bina Bilgileri',
+        'Ödeme listesinde isimler, IBAN, telefonlar, kurallar' + (isOwner ? ' ve kim ne yapabilir.' : '.'));
     }
-    if (hasPerm(dash, 'plan_anket')) {
-      sections.push({
-        id: 'planlar', group: 'diger', icon: 'bill',
-        title: 'Planlanan İşler, Anket & Karar Defteri',
-        desc: 'Tamirat teklifleri, bina oylamaları ve karar defteri PDF/fotoğraf arşivi.',
-        badge: (dash.plannedWorks || []).length + ' Plan · ' + (dash.polls || []).length + ' Anket',
-        badgeCls: 'badge-neutral'
-      });
-    }
-    if (isOwner) {
-      sections.push({
-        id: 'yetki_ayar', group: 'diger', icon: 'sliders',
-        title: 'Yetki Switch Yönetimi & Bina Ayarları',
-        desc: 'Yönetici, görevli ve denetçi için 10 yetki switch\'ini açıp kapatın; IBAN ve gizlilik ayarlarını düzenleyin.',
-        badge: (dash.staffList || []).length + ' Yetkili',
-        badgeCls: 'badge-accent'
-      });
-    } else if (hasPerm(dash, 'kurulum_tema')) {
-      sections.push({
-        id: 'yetki_ayar', group: 'diger', icon: 'settings',
-        title: 'Bina Ayarları & Gizlilik',
-        desc: 'IBAN, açılış kasası, telefon rehberi ve ortak QR gizlilik ayarlarını düzenleyin.',
-        badge: 'Ayarlar',
-        badgeCls: 'badge-neutral'
-      });
-    }
-    if (hasPerm(dash, 'kurulum_tema')) {
-      sections.push({
-        id: 'gorunum_bildirim', group: 'diger', icon: 'palette',
-        title: 'Tema, Logo, Aidat & Bildirim Ayarları',
-        desc: 'Tema ve logo, telefon bildirimlerinin ne zaman gideceği, otomatik aidat ve KMK m.20 icra eşiği ayarları.',
-        badge: 'Görünüm & Aidat',
-        badgeCls: 'badge-neutral'
-      });
-    }
+    if (hasPerm(dash, 'kurulum_tema')) ekle('gorunum_bildirim', 'ayar', 'palette', 'Görünüm ve Bildirimler', 'Renk, logo, bildirim saati, otomatik aidat.');
     if (isOwner || isAuditor || hasPerm(dash, 'kurulum_tema')) {
-      const pwaCnt = (dash.usageLogs || []).filter(function (x) { return Boolean(x.pwa_kurulu); }).length;
-      sections.push({
-        id: 'denetim', group: 'diger', icon: 'shield',
-        title: isAuditor ? 'Kayıt Geçmişi & Mali Yedek' : 'Kurulum Logu, Kayıtlar & Yedek',
-        desc: isAuditor ? 'Değişiklik günlüğünü inceleyin ve mali arşivi indirin.' : 'Hangi sakinlerin uygulamayı kurduğunu görün, denetim günlüğünü inceleyin ve tam yedek alın.',
-        badge: isAuditor ? 'Denetim' : (pwaCnt + ' Kurulu Cihaz'),
-        badgeCls: 'badge-neutral'
-      });
+      ekle('denetim', 'ayar', 'shield', 'Kayıtlar ve Yedek', isAuditor ? 'Yapılan işlemleri görün, arşivi indirin.' : 'Kim uygulamayı yüklemiş, kim ne yapmış, yedek indirin.');
     }
 
     const validIds = sections.map(function (s) { return s.id; });
@@ -360,8 +283,7 @@ window.UiAdmin = (function () {
     ) : '';
 
     if (subTab === 'menu') {
-      const freqCards = sections.filter(function (s) { return s.group === 'sik'; });
-      const otherCards = sections.filter(function (s) { return s.group === 'diger'; });
+      const grup = function (g) { return sections.filter(function (s) { return s.group === g; }); };
 
       function renderCardsGrid(list, isFeaturedGroup) {
         return '<div class="action-grid">' + list.map(function (sec) {
@@ -371,7 +293,7 @@ window.UiAdmin = (function () {
             '  <div class="tile-body">' +
             '    <div class="tile-title">' + Utils.escapeHtml(sec.title) + '</div>' +
             '    <div class="tile-desc">' + Utils.escapeHtml(sec.desc) + '</div>' +
-            '    <div style="margin-top:7px;"><span class="badge ' + sec.badgeCls + '">' + Utils.escapeHtml(sec.badge) + '</span></div>' +
+            (sec.badge ? '    <div style="margin-top:7px;"><span class="badge ' + sec.badgeCls + '">' + Utils.escapeHtml(sec.badge) + '</span></div>' : '') +
             '  </div>' +
             '  <span class="tile-arrow">' + Utils.icon('arrow', 'ico-sm') + '</span>' +
             '</button>'
@@ -380,16 +302,18 @@ window.UiAdmin = (function () {
       }
 
       return (
-        UiPublic.renderBackBar((roleLabels[role] || role) + ' Paneli', dash.staff.ad_soyad + (dash.staff.bitis_tarihi ? ' · Yetki Bitiş: ' + dash.staff.bitis_tarihi : '') + ' · Yapmak istediğiniz işlemi seçin.') +
+        UiPublic.renderBackBar((roleLabels[role] || role) + ' Paneli', dash.staff.ad_soyad + (dash.staff.bitis_tarihi ? ' · Yetki Bitiş: ' + dash.staff.bitis_tarihi : '') + ' · Ne yapacaksanız ona dokunun.') +
         '<div class="toolbar-row" style="margin-top:-6px;">' +
-        '  <div class="muted small-txt">Yalnızca yetkiniz açık olan bölümler gösterilir.</div>' +
+        '  <div class="muted small-txt">Yalnız size açık işler görünür.</div>' +
         '  <div class="btn-group"><button class="btn btn-outline btn-sm" onclick="App.refreshAdmin()">Yenile</button><button class="btn btn-outline btn-sm" onclick="App.logoutStaff()">Çıkış</button></div>' +
         '</div>' +
         shareStrip +
         (window.Bildirim ? Bildirim.adminKutu(dash) : '') +
         Bugun.render(dash) +
-        (freqCards.length ? '<h3 class="group-heading" style="margin-top:8px;">Sık Kullanılan İşlemler</h3>' + renderCardsGrid(freqCards, true) : '') +
-        (otherCards.length ? '<h3 class="group-heading">Diğer Yönetim Araçları</h3>' + renderCardsGrid(otherCards, false) : '') +
+        [['sik', 'Sık Yapılan İşler'], ['bina', 'Bina İşleri'], ['ayar', 'Ayarlar ve Kayıtlar']].map(function (g) {
+          const list = grup(g[0]);
+          return list.length ? '<h3 class="group-heading">' + g[1] + '</h3>' + renderCardsGrid(list, g[0] === 'sik') : '';
+        }).join('') +
         (!sections.length ? '<div class="card"><p class="muted">Hesabınız için aktif bir yönetim modülü atanmamış. Sistem sahibi ile iletişime geçiniz.</p></div>' : '')
       );
     }
@@ -552,8 +476,8 @@ window.UiAdmin = (function () {
     const headerToolbar =
       '<div class="toolbar-strip">' +
       '  <div class="btn-group">' +
-      '    <button class="btn ' + (viewMode === 'defter' ? 'btn-primary' : 'btn-outline') + ' btn-sm" onclick="App.setAptViewMode(\'defter\')">Ödeme Defteri & Linkler</button>' +
-      (!isReadOnly ? '<button class="btn ' + (viewMode === 'telefonlar' ? 'btn-primary' : 'btn-outline') + ' btn-sm" onclick="App.setAptViewMode(\'telefonlar\')">Telefon Rehberi & Toplu Kayıt (' + savedPhoneCount + '/' + allApts.length + ')</button>' : '') +
+      '    <button class="btn ' + (viewMode === 'defter' ? 'btn-primary' : 'btn-outline') + ' btn-sm" onclick="App.setAptViewMode(\'defter\')">Kim Ne Ödedi</button>' +
+      (!isReadOnly ? '<button class="btn ' + (viewMode === 'telefonlar' ? 'btn-primary' : 'btn-outline') + ' btn-sm" onclick="App.setAptViewMode(\'telefonlar\')">Telefon Numaraları (' + savedPhoneCount + '/' + allApts.length + ')</button>' : '') +
       '  </div>' +
       '  <div class="btn-group" style="align-items:center;">' +
       '    <input type="search" class="input-text" style="width:220px;" placeholder="Daire, isim veya telefon ara..." value="' + Utils.escapeHtml(App.state.aptSearch || '') + '" oninput="App.setAptSearch(this.value)">' +
@@ -572,8 +496,8 @@ window.UiAdmin = (function () {
           '  <td><strong>Daire ' + d.daire_no + '</strong><div class="muted small-txt">' + Utils.escapeHtml(d.kat) + '</div></td>' +
           '  <td><strong>' + Utils.escapeHtml(d.sakin_adi || '(Boş Daire)') + '</strong>' +
           (d.ev_sahibi_adi ? '<div class="muted small-txt">Ev Sahibi: ' + Utils.escapeHtml(d.ev_sahibi_adi) + '</div>' : '') + '</td>' +
-          '  <td><input type="tel" class="input-text input-tel-cell" data-daire="' + d.daire_no + '" data-field="telefon" maxlength="16" onkeydown="App.handlePhoneEnterKey(event, this)" placeholder="05XX XXX XX XX" value="' + Utils.escapeHtml(fmtTel) + '"></td>' +
-          '  <td><input type="tel" class="input-text input-tel-cell" data-daire="' + d.daire_no + '" data-field="ev_sahibi_tel" maxlength="16" onkeydown="App.handlePhoneEnterKey(event, this)" placeholder="Kiracı varsa ev sahibi tel" value="' + Utils.escapeHtml(fmtOwnerTel) + '"></td>' +
+          '  <td data-ad="Sakin telefonu"><input type="tel" class="input-text input-tel-cell" data-daire="' + d.daire_no + '" data-field="telefon" maxlength="16" onkeydown="App.handlePhoneEnterKey(event, this)" placeholder="05XX XXX XX XX" value="' + Utils.escapeHtml(fmtTel) + '"></td>' +
+          '  <td data-ad="Ev sahibi telefonu (kiracı varsa)"><input type="tel" class="input-text input-tel-cell" data-daire="' + d.daire_no + '" data-field="ev_sahibi_tel" maxlength="16" onkeydown="App.handlePhoneEnterKey(event, this)" placeholder="Kiracı varsa ev sahibi tel" value="' + Utils.escapeHtml(fmtOwnerTel) + '"></td>' +
           '  <td class="text-right"><div class="btn-group-wrap" style="justify-content:flex-end;">' +
           (fmtTel ? '<a class="btn btn-outline btn-xs" href="' + Utils.escapeHtml(Utils.telHref(d.telefon)) + '">Ara</a>' : '') +
           (fmtTel && Gonder.canSend() ? '<a class="btn btn-outline btn-xs" target="_blank" rel="noopener" href="' + Utils.escapeHtml(Utils.buildWhatsAppUrl(d.telefon, 'Merhaba ' + (d.sakin_adi || '') + ', Aydıncı Sitesi yönetimi adına ulaşıyorum.')) + '">WA</a>' : '') +
@@ -588,10 +512,10 @@ window.UiAdmin = (function () {
         '<form onsubmit="App.handleBulkSavePhones(event)">' +
         '  <div class="card table-card">' +
         '    <div class="card-header">' +
-        '      <div><h3>Sakin & Ev Sahibi Telefon Rehberi (Yalnızca Yönetim Görür)</h3><p class="muted small-txt">Hızlı giriş: Numarayı yazıp <strong>Enter</strong> tuşuna basınca otomatik alt daireye geçer (Shift+Enter yukarı çıkar); bitince <strong>Tüm Telefonları Kaydet</strong> düğmesine basın. KVKK gereği telefon numaraları sakinlere ve ortak ekrana kesinlikle gösterilmez.</p></div>' +
+        '      <div><h3>Sakin & Ev Sahibi Telefon Rehberi (Yalnızca Yönetim Görür)</h3><p class="muted small-txt">Numaraları yazın, bitince <strong>Tüm Telefonları Kaydet</strong>e dokunun. Telefonları yalnız yönetim görür.</p></div>' +
         '      <button type="submit" class="btn btn-primary btn-sm">Tüm Telefonları Kaydet</button>' +
         '    </div>' +
-        '    <div class="table-wrap"><table class="data-table"><thead><tr><th>Daire</th><th>Sakin / Ev Sahibi</th><th>Sakin Telefonu</th><th>Ev Sahibi Telefonu (Opsiyonel)</th><th class="text-right">Hızlı İletişim</th></tr></thead><tbody>' +
+        '    <div class="table-wrap"><table class="data-table telefon-tablo"><thead><tr><th>Daire</th><th>Sakin / Ev Sahibi</th><th>Sakin Telefonu</th><th>Ev Sahibi Telefonu (Opsiyonel)</th><th class="text-right">Hızlı İletişim</th></tr></thead><tbody>' +
         (phoneRows || '<tr><td colspan="5" class="text-center muted">Filtreye uygun daire bulunamadı.</td></tr>') +
         '    </tbody></table></div>' +
         '    <div style="padding:14px 20px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">' +
@@ -658,7 +582,7 @@ window.UiAdmin = (function () {
       headerToolbar +
       '<div class="card table-card">' +
       '  <div class="card-header"><h3>51+1 Daire Ödeme Defteri, Telefonlar & Giriş Linkleri</h3>' +
-      (!isReadOnly ? '<span class="muted small-txt">Kayıtlı telefon: <strong>' + savedPhoneCount + '/' + allApts.length + '</strong> · Numaraları hızlı girmek için üstten <strong>Telefon Rehberi</strong>ne geçin.</span>' : '<span class="badge badge-neutral">Denetçi Salt Okunur</span>') +
+      (!isReadOnly ? '<span class="muted small-txt">Kayıtlı telefon: <strong>' + savedPhoneCount + '/' + allApts.length + '</strong> · Numaraları hızlı girmek için üstten <strong>Telefon Numaraları</strong>na geçin.</span>' : '<span class="badge badge-neutral">Denetçi Salt Okunur</span>') +
       '  </div>' +
       '  <div class="table-wrap"><table class="data-table"><thead><tr><th>Daire</th><th>Sakin / Malik</th>' + (!isReadOnly ? '<th>Telefon</th>' : '') +
       periods.map(function (per) { return '<th class="text-right">' + Utils.escapeHtml(per.donem) + '</th>'; }).join('') +
@@ -729,7 +653,7 @@ window.UiAdmin = (function () {
     if (hasPerm(dash, 'kurulum_tema')) {
       const acik = st.GECIKME_AKTIF === 'evet';
       const tl = st.GECIKME_TIPI === 'tl';
-      html += '<div class="card"><h3>Gecikme Zammı ' + (acik ? '<span class="badge badge-success">Açık</span>' : '<span class="badge badge-neutral">Kapalı</span>') + '</h3>' +
+      html += '<div class="card" id="bol-zam"><h3>Gecikme Zammı ' + (acik ? '<span class="badge badge-success">Açık</span>' : '<span class="badge badge-neutral">Kapalı</span>') + '</h3>' +
         '<p class="muted small-txt" style="margin-bottom:10px;">Açıkken, parasını geç ödeyenin borcuna kendiliğinden eklenir ve telefonuna bildirim gider. Açtığınız günden önceki borçlara işlemez.</p>' +
         '<form onsubmit="App.handleSaveLateFee(event)">' +
         '<label class="secim-satiri"><input type="checkbox" name="aktif"' + (acik ? ' checked' : '') + '> <strong>Gecikme zammı uygulansın</strong></label>' +
@@ -756,6 +680,13 @@ window.UiAdmin = (function () {
     return html;
   }
 
+  /** Uzun sayfanın başında "şuraya git" düğmeleri. */
+  function bolumDugmeleri(liste) {
+    return '<div class="bolum-dugmeleri">' + liste.map(function (x) {
+      return '<button type="button" class="btn btn-outline" onclick="App.kaydir(\'' + x[0] + '\')">' + x[1] + '</button>';
+    }).join('') + '</div>';
+  }
+
   function renderExpensesAdminTab(dash) {
     const expRows = (dash.expenses || []).map(function (g) {
       return (
@@ -773,8 +704,11 @@ window.UiAdmin = (function () {
     }).join('');
 
     return (
+      bolumDugmeleri([['bol-para', 'Para işlemi'], ['bol-ekstre', 'Banka bakiyesi']]
+        .concat(hasPerm(dash, 'kurulum_tema') ? [['bol-zam', 'Gecikme zammı']] : [])
+        .concat([['bol-listeler', 'Kayıtlar']])) +
       renderPendingBills(dash) +
-      '<div class="card">' +
+      '<div class="card" id="bol-para">' +
       '    <h3>Para İşlemi Ekle</h3>' +
       '    <form id="charge-item-form" onsubmit="App.handleAddChargeItem(event)">' +
       '      <p class="islem-soru">Ne yapmak istiyorsunuz?</p>' +
@@ -810,8 +744,8 @@ window.UiAdmin = (function () {
       '    </form>' +
       '</div>' +
 
-      '  <div class="card">' +
-      '    <h3>Aylık Banka Ekstresi Doğrulaması Ekle</h3>' +
+      '  <div class="card" id="bol-ekstre">' +
+      '    <h3>Ay Sonu Banka Bakiyesi</h3>' +
       '    <p class="muted small-txt" style="margin-bottom:10px;">Ay sonunda bina banka hesabının gerçek bakiyesini ve ekran görüntüsünü paylaşarak tam güven sağlayın.</p>' +
       '    <form onsubmit="App.handleAddBankStatement(event)">' +
       '      <div class="form-row">' +
@@ -826,6 +760,7 @@ window.UiAdmin = (function () {
 
       renderLateFee(dash) +
 
+      '<div id="bol-listeler"></div>' +
       renderChargeItems(dash) +
 
       '<div class="card table-card"><div class="card-header"><h3>Ödenen Faturalar ve Giderler</h3></div>' +
@@ -837,38 +772,39 @@ window.UiAdmin = (function () {
 
   function renderPlansPollsDocsAdmin(dash) {
     return (
+      bolumDugmeleri([['bol-plan', 'Planlanan iş'], ['bol-anket', 'Anket'], ['bol-karar', 'Karar belgesi'], ['bol-kayit', 'Kayıtlılar']]) +
       '<div class="grid-2">' +
-      '  <div class="card">' +
-      '    <h3>Planlanan İş & Tahmini Maliyet Ekle</h3>' +
+      '  <div class="card" id="bol-plan">' +
+      '    <h3>Yapılacak İş Ekle</h3>' +
       '    <form onsubmit="App.handleSavePlan(event)">' +
-      '      <div class="form-group"><label>İşin Başlığı</label><input name="baslik" type="text" class="input-text" required></div>' +
+      '      <div class="form-group"><label>İşin adı</label><input name="baslik" type="text" class="input-text" required></div>' +
       '      <div class="form-group"><label>Açıklama</label><textarea name="aciklama" rows="2" class="input-text"></textarea></div>' +
       '      <div class="form-row">' +
-      '        <div class="form-group"><label>Tahmini Maliyet (TL)</label><input name="tahmini_maliyet" type="text" inputmode="decimal" data-money class="input-text" required></div>' +
-      '        <div class="form-group"><label>Hedef Tarih</label><input name="hedef_tarih" type="date" class="input-text"></div>' +
+      '        <div class="form-group"><label>Yaklaşık kaç TL?</label><input name="tahmini_maliyet" type="text" inputmode="decimal" data-money class="input-text" required></div>' +
+      '        <div class="form-group"><label>Ne zaman yapılacak?</label><input name="hedef_tarih" type="date" class="input-text"></div>' +
       '      </div>' +
       '      <div class="form-row">' +
       '        <div class="form-group"><label>Durum</label><select name="durum" class="input-select"><option>Planlandı</option><option>Teklif Alınıyor</option><option>Devam Ediyor</option><option>Tamamlandı</option></select></div>' +
-      '        <div class="form-group"><label>Gider Türü</label><select name="gider_tipi" class="input-select"><option>Demirbaş (Ev Sahibi)</option><option>İşletme (Kiracı/Sakin)</option></select></div>' +
+      '        <div class="form-group"><label>Parasını kim öder?</label><select name="gider_tipi" class="input-select"><option>Demirbaş (Ev Sahibi)</option><option>İşletme (Kiracı/Sakin)</option></select></div>' +
       '      </div>' +
-      '      <div class="form-group"><label>Alınan Teklifler (Karşılaştırma)</label><input name="teklifler" type="text" class="input-text" placeholder="Firma A: 12.000 TL | Firma B: 15.000 TL"></div>' +
-      '      <button type="submit" class="btn btn-primary btn-block">Planlanan İşi Kaydet</button>' +
+      '      <div class="form-group"><label>Gelen fiyat teklifleri</label><input name="teklifler" type="text" class="input-text" placeholder="Firma A: 12.000 TL | Firma B: 15.000 TL"></div>' +
+      '      <button type="submit" class="btn btn-primary btn-block">İşi Kaydet</button>' +
       '    </form>' +
       '  </div>' +
 
-      '  <div class="card">' +
-      '    <h3>Mini Anket / Oylama Başlat</h3>' +
+      '  <div class="card" id="bol-anket">' +
+      '    <h3>Anket (Oylama) Aç</h3>' +
       '    <form onsubmit="App.handleCreatePoll(event)">' +
-      '      <div class="form-group"><label>Anket Sorusu</label><input name="soru" type="text" class="input-text" placeholder="Örn: Dış cephe rengi hangisi olsun?" required></div>' +
-      '      <div class="form-group"><label>Seçenekler (Her satıra 1 seçenek)</label><textarea name="secenekler" rows="4" class="input-text" placeholder="Seçenek 1&#10;Seçenek 2&#10;Seçenek 3" required></textarea></div>' +
-      '      <div class="form-group"><label>Son Oylama Tarihi</label><input name="son_tarih" type="date" class="input-text"></div>' +
+      '      <div class="form-group"><label>Ne sorulacak?</label><input name="soru" type="text" class="input-text" placeholder="Örn: Dış cephe rengi hangisi olsun?" required></div>' +
+      '      <div class="form-group"><label>Cevap seçenekleri (her satıra bir tane)</label><textarea name="secenekler" rows="4" class="input-text" placeholder="Seçenek 1&#10;Seçenek 2&#10;Seçenek 3" required></textarea></div>' +
+      '      <div class="form-group"><label>Oylama hangi gün bitsin?</label><input name="son_tarih" type="date" class="input-text"></div>' +
       '      <button type="submit" class="btn btn-accent btn-block">Anketi Yayınla</button>' +
       '    </form>' +
       '  </div>' +
       '</div>' +
 
-      '<div class="card">' +
-      '  <h3>Karar Defteri / Resmi Belge Ekle (Asansör Raporu, Sigorta, Kurul Kararı)</h3>' +
+      '<div class="card" id="bol-karar">' +
+      '  <h3>Karar veya Belge Ekle (asansör raporu, sigorta, kurul kararı)</h3>' +
       '  <form onsubmit="App.handleAddDocument(event)">' +
       '    <div class="form-row">' +
       '      <div class="form-group"><label>Tarih</label><input name="tarih" type="date" class="input-text" value="' + Utils.todayStr() + '"></div>' +
@@ -881,9 +817,9 @@ window.UiAdmin = (function () {
       '  </form>' +
       '</div>' +
 
-      '<div class="grid-2">' +
+      '<div class="grid-2" id="bol-kayit">' +
       '  <div class="card list-card">' +
-      '    <div class="card-header"><h3>Mevcut Planlanan İşler (' + (dash.plannedWorks || []).length + ')</h3></div>' +
+      '    <div class="card-header"><h3>Kayıtlı İşler (' + (dash.plannedWorks || []).length + ')</h3></div>' +
       ((dash.plannedWorks || []).map(function (pl) {
         return (
           '<div class="list-item">' +
@@ -903,7 +839,7 @@ window.UiAdmin = (function () {
       '  </div>' +
 
       '  <div class="card list-card">' +
-      '    <div class="card-header"><h3>Mevcut Bina Anketleri (' + (dash.polls || []).length + ')</h3></div>' +
+      '    <div class="card-header"><h3>Anketler (' + (dash.polls || []).length + ')</h3></div>' +
       ((dash.polls || []).map(function (an) {
         const isOpen = an.durum === 'aktif';
         return (
@@ -1011,12 +947,13 @@ window.UiAdmin = (function () {
         const uPerms = u.yetkiler || {};
         const isLockedRole = (u.rol === 'sahip' || u.rol === 'denetci');
         const roleNote = u.rol === 'sahip'
-          ? 'Sistem Sahibi tüm 10 yetkiye daima sahiptir.'
+          ? 'Sistem sahibi her işi yapabilir.'
           : (u.rol === 'denetci'
-            ? 'Denetçi rolü KVKK ve denetim güvenliği gereği daima Salt Okunur çalışır (değişiklik yapamaz).'
-            : 'Aşağıdaki anahtarları (switch) açıp kapatarak bu kişinin tam olarak hangi bölümleri görüp işlem yapabileceğini belirleyin:');
+            ? 'Denetçi yalnız bakar, değiştiremez.'
+            : 'Açık olan işleri yapabilir.');
 
         const switchesGrid = isLockedRole ? '' : (
+          '<details class="yetki-ac"' + (App.state.acikYetki === u.id ? ' open' : '') + ' ontoggle="App.state.acikYetki = this.open ? \'' + Utils.escapeJsAttr(u.id) + '\' : (App.state.acikYetki === \'' + Utils.escapeJsAttr(u.id) + '\' ? \'\' : App.state.acikYetki)"><summary>Yetkilerini göster</summary>' +
           '<div class="perm-switch-grid">' +
           (Utils.STAFF_PERMS || []).map(function (pm) {
             const checked = Boolean(uPerms[pm.key]);
@@ -1030,7 +967,7 @@ window.UiAdmin = (function () {
               '</label>'
             );
           }).join('') +
-          '</div>'
+          '</div></details>'
         );
 
         return (
@@ -1040,11 +977,11 @@ window.UiAdmin = (function () {
           '      <strong>' + Utils.escapeHtml(u.ad_soyad) + '</strong> ' +
           '      <span class="badge badge-navy">' + Utils.escapeHtml(u.rol.toUpperCase()) + '</span> ' +
           (u.aktif ? '<span class="badge badge-success">Aktif</span>' : '<span class="badge badge-danger">Pasif</span>') +
-          '      <div class="muted small-txt" style="margin-top:3px;">PIN: <code>' + Utils.escapeHtml(u.pin) + '</code> · Süre: ' + (u.bitis_tarihi ? Utils.escapeHtml(u.bitis_tarihi) : 'Süresiz') + '</div>' +
+          '      <div class="muted small-txt" style="margin-top:3px;">Şifre: <code>' + Utils.escapeHtml(u.pin) + '</code> · Süre: ' + (u.bitis_tarihi ? Utils.escapeHtml(u.bitis_tarihi) : 'Süresiz') + '</div>' +
           '    </div>' +
           '    <div class="btn-group-wrap">' +
           '      <button class="btn btn-outline btn-xs" onclick="Utils.copyText(\'' + Utils.escapeJsAttr(staffLink) + '\', \'Yetkili Giriş Linki\')">Link Kopyala</button>' +
-          '      <button class="btn btn-outline btn-xs" onclick="App.handleChangeStaffPin(\'' + Utils.escapeJsAttr(u.id) + '\', \'' + Utils.escapeJsAttr(u.ad_soyad) + '\', \'' + Utils.escapeJsAttr(u.rol) + '\')">PIN Değiştir</button>' +
+          '      <button class="btn btn-outline btn-xs" onclick="App.handleChangeStaffPin(\'' + Utils.escapeJsAttr(u.id) + '\', \'' + Utils.escapeJsAttr(u.ad_soyad) + '\', \'' + Utils.escapeJsAttr(u.rol) + '\')">Şifre Değiştir</button>' +
           (u.rol !== 'sahip' ? '<button class="btn ' + (u.aktif ? 'btn-danger' : 'btn-primary') + ' btn-xs" onclick="App.handleToggleStaff(\'' + Utils.escapeJsAttr(u.id) + '\', ' + (!u.aktif) + ')">' + (u.aktif ? 'Yetkiyi Al' : 'Aktifleştir') + '</button>' : '') +
           '    </div>' +
           '  </div>' +
@@ -1056,42 +993,44 @@ window.UiAdmin = (function () {
 
       staffHtml =
         '<div class="card">' +
-        '  <h3>Kişi Bazlı Yetki Switch Yönetimi (Yalnızca Sistem Sahibi)</h3>' +
-        '  <p class="muted small-txt" style="margin:4px 0 14px;">Yönetici veya Görevlinin hangi modülleri görüp işlem yapabileceğini tek dokunuşla açıp kapatabilirsiniz. Değişiklikler anında Google E-Tablo\'ya kaydedilir.</p>' +
+        '  <h3>Kim Ne Yapabilir? (yalnız sistem sahibi)</h3>' +
+        '  <p class="muted small-txt" style="margin:4px 0 14px;">Bir kişinin adının altındaki <strong>Yetkilerini göster</strong>e dokunun, işi açın veya kapatın. Değişiklik hemen kaydedilir.</p>' +
         switchCardsHtml +
         '  <hr class="sep">' +
         '  <h4 style="margin-bottom:8px;color:var(--navy-900);">Yeni Yetkili / Denetçi / Görevli Ekle</h4>' +
         '  <form class="form-grid-4" onsubmit="App.handleAddStaff(event)">' +
         '    <input name="ad_soyad" type="text" class="input-text" placeholder="Ad Soyad (Örn: Ali Bey - Denetçi)" required>' +
         '    <select name="rol" class="input-select"><option value="denetci">Denetçi (Salt Okunur)</option><option value="yonetici">Yönetici</option><option value="gorevli">Görevli</option></select>' +
-        '    <input name="pin" type="text" maxlength="6" class="input-text" placeholder="PIN (Boşsa oto)">' +
+        '    <input name="pin" type="text" maxlength="6" class="input-text" placeholder="Şifre (boş bırakılırsa verilir)">' +
         '    <input name="bitis_tarihi" type="date" class="input-text" title="Boş bırakılırsa süresiz">' +
         '    <button type="submit" class="btn btn-primary">Yetkili Ekle</button>' +
         '  </form>' +
         '</div>';
     }
 
+    const secili = function (deger) { return st.GENEL_ODEME_GORUNUM === deger ? ' selected' : ''; };
     return (
-      staffHtml +
-      '<div class="card">' +
-      '  <h3>Ortak QR Ödeme Görünümü & Bina Ayarları</h3>' +
+      bolumDugmeleri([['bol-liste', 'Listede isimler'], ['bol-bina', 'Bina bilgileri']].concat(isOwner ? [['bol-yetki', 'Yetkiler']] : [])) +
+      '<div class="card" id="bol-liste">' +
+      '  <h3>Ödeme Listesinde İsimler</h3>' +
+      '  <p class="muted small-txt" style="margin:4px 0 10px;">Asansördeki QR kodu okutanın gördüğü "kim ne ödedi" listesi. İsimleri göstermek için kat malikleri kurulu kararı almanız önerilir.</p>' +
       '  <form onsubmit="App.handleSaveSettings(event)">' +
-      '    <div class="privacy-box">' +
-      '      <h4>Ortak Alanda QR Okutunca "Ay Ay Kim Ne Ödedi" Görünümü</h4>' +
-      '      <p class="muted small-txt" style="margin:4px 0 10px;">KVKK uyarısı: Açık/yıldızlı daire borç listesinin ortak alanda gösterilmesi için Kat Malikleri Kurulu kararı alınması önerilir. Buradan istediğiniz an 3 mod arasında geçiş yapabilirsiniz.</p>' +
-      '      <div class="form-row">' +
-      '        <div class="form-group"><label>Ödeme Listesi Görünüm Modu</label><select name="GENEL_ODEME_GORUNUM" class="input-select">' +
-      '          <option value="kapali"' + (st.GENEL_ODEME_GORUNUM === 'kapali' ? ' selected' : '') + '>Kapalı (Sadece genel tahsilat % — En Güvenli KVKK)</option>' +
-      '          <option value="yildizli"' + (st.GENEL_ODEME_GORUNUM === 'yildizli' ? ' selected' : '') + '>Yıldızlı / Maskeli İsim (Örn: Te*** Er***)</option>' +
-      '          <option value="acik"' + (st.GENEL_ODEME_GORUNUM === 'acik' ? ' selected' : '') + '>Yıldızsız / Açık İsim (Tam Liste)</option>' +
-      '        </select></div>' +
-      '        <div class="form-group"><label>Ortak Listede Daire No Gösterilsin mi?</label><select name="GENEL_DAIRE_NO_GOSTER" class="input-select">' +
-      '          <option value="evet"' + (st.GENEL_DAIRE_NO_GOSTER !== 'hayir' ? ' selected' : '') + '>Evet (Daire No Göster)</option>' +
-      '          <option value="hayir"' + (st.GENEL_DAIRE_NO_GOSTER === 'hayir' ? ' selected' : '') + '>Hayır (Daire No Gizle)</option>' +
-      '        </select></div>' +
-      '      </div>' +
-      '    </div>' +
-
+      '    <div class="form-group"><label>İsimler nasıl görünsün?</label><select name="GENEL_ODEME_GORUNUM" class="input-select">' +
+      '      <option value="yildizli"' + secili('yildizli') + '>Yıldızlı (Te*** Er***)</option>' +
+      '      <option value="acik"' + secili('acik') + '>Açık yazılsın (tam isim)</option>' +
+      '      <option value="kapali"' + secili('kapali') + '>Liste hiç görünmesin</option>' +
+      '    </select></div>' +
+      '    <div class="form-group"><label>Daire numarası da yazsın mı?</label><select name="GENEL_DAIRE_NO_GOSTER" class="input-select">' +
+      '      <option value="evet"' + (st.GENEL_DAIRE_NO_GOSTER !== 'hayir' ? ' selected' : '') + '>Evet, yazsın</option>' +
+      '      <option value="hayir"' + (st.GENEL_DAIRE_NO_GOSTER === 'hayir' ? ' selected' : '') + '>Hayır, yazmasın</option>' +
+      '    </select></div>' +
+      '    <button type="submit" class="btn btn-primary btn-block">Görünümü Kaydet</button>' +
+      '  </form>' +
+      '</div>' +
+      '<div class="card" id="bol-bina">' +
+      '  <h3>Bina Bilgileri</h3>' +
+      '  <form onsubmit="App.handleSaveSettings(event)">' +
+      '    <h4 class="form-baslik">Banka ve kasa</h4>' +
       '    <div class="form-row">' +
       '      <div class="form-group"><label>Bina Adı</label><input name="SITE_ADI" class="input-text" value="' + Utils.escapeHtml(st.SITE_ADI || '') + '"></div>' +
       '      <div class="form-group"><label>Banka Adı</label><input name="BANKA_ADI" class="input-text" value="' + Utils.escapeHtml(st.BANKA_ADI || '') + '"></div>' +
@@ -1105,16 +1044,19 @@ window.UiAdmin = (function () {
       '      <div class="form-group"><label>Varsayılan Son Ödeme Günü</label><input name="SON_ODEME_GUNU" type="number" min="1" max="31" class="input-text" value="' + Utils.escapeHtml(st.SON_ODEME_GUNU || '15') + '"></div>' +
       '      <div class="form-group"><label>Bina Vergi No</label><input name="VERGI_NO" class="input-text" value="' + Utils.escapeHtml(st.VERGI_NO || '') + '"></div>' +
       '    </div>' +
+      '    <h4 class="form-baslik">Telefonlar</h4>' +
       '    <div class="form-row">' +
       '      <div class="form-group"><label>Yönetici Adı</label><input name="YONETICI_AD" class="input-text" value="' + Utils.escapeHtml(st.YONETICI_AD || '') + '"></div>' +
       '      <div class="form-group"><label>Yönetici Telefonu</label><input name="YONETICI_TEL" class="input-text" value="' + Utils.escapeHtml(st.YONETICI_TEL || '') + '"></div>' +
       '      <div class="form-group"><label>Asansör Acil Tel</label><input name="ASANSOR_TEL" class="input-text" value="' + Utils.escapeHtml(st.ASANSOR_TEL || '') + '"></div>' +
       '    </div>' +
+      '    <h4 class="form-baslik">Duyuru ve kurallar</h4>' +
       '    <div class="form-group"><label>Ana Ekran Duyurusu</label><input name="DUYURU_METNI" class="input-text" value="' + Utils.escapeHtml(st.DUYURU_METNI || '') + '"></div>' +
       '    <div class="form-group"><label>Bina Kuralları</label><textarea name="BINA_KURALLARI" rows="2" class="input-text">' + Utils.escapeHtml(st.BINA_KURALLARI || '') + '</textarea></div>' +
-      '    <button type="submit" class="btn btn-primary">Tüm Ayarları Kaydet</button>' +
+      '    <button type="submit" class="btn btn-primary">Bina Bilgilerini Kaydet</button>' +
       '  </form>' +
-      '</div>'
+      '</div>' +
+      (isOwner ? '<div id="bol-yetki"></div>' + staffHtml : '')
     );
   }
 
@@ -1197,12 +1139,12 @@ window.UiAdmin = (function () {
     return (
       '<div class="card table-card">' +
       '  <div class="card-header">' +
-      '    <div><h3>Uygulama İndirme & Kurulum Logu (Yalnızca Yönetim Görür)</h3><p class="muted small-txt">Hangi daire ve sakinlerin uygulamayı ana ekranına kurduğunu (PWA), tarayıcıdan girdiğini takip edin.</p></div>' +
-      '    <button class="btn btn-outline btn-sm" onclick="App.exportUsageLogsCsv()">Kurulum Logu CSV</button>' +
+      '    <div><h3>Kim Uygulamayı Yüklemiş?</h3><p class="muted small-txt">Hangi daire yüklemiş, hangisi henüz hiç girmemiş görün.</p></div>' +
+      '    <button class="btn btn-outline btn-sm" onclick="App.exportUsageLogsCsv()">Listeyi İndir (Excel)</button>' +
       '  </div>' +
       '  <div style="padding:0 22px 16px;">' +
       '    <div class="kpi-grid" style="margin-bottom:14px;">' +
-      '      <div class="kpi-card"><span class="kpi-label">Uygulamayı İndiren (PWA)</span><strong class="kpi-value text-success">' + installedFlatsCount + ' Daire</strong><span class="muted small-txt">Toplam ' + installedLogs.length + ' cihaz kurulu</span></div>' +
+      '      <div class="kpi-card"><span class="kpi-label">Uygulamayı Yükleyen</span><strong class="kpi-value text-success">' + installedFlatsCount + ' Daire</strong><span class="muted small-txt">Toplam ' + installedLogs.length + ' cihaz kurulu</span></div>' +
       '      <div class="kpi-card"><span class="kpi-label">Sisteme Giren Daire</span><strong class="kpi-value">' + loggedInFlatsCount + ' / ' + apts.length + '</strong><span class="muted small-txt">Toplam ' + logs.length + ' aktif cihaz</span></div>' +
       '      <div class="kpi-card"><span class="kpi-label">Henüz Hiç Girmeyen</span><strong class="kpi-value text-warning">' + neverLoggedApts.length + ' Daire</strong><span class="muted small-txt">Aşağıdan WA davet atılabilir</span></div>' +
       '    </div>' +
@@ -1236,7 +1178,7 @@ window.UiAdmin = (function () {
       '    <button class="btn btn-outline" onclick="App.exportExpensesCsv()">Faturalar Tablosu (Excel/CSV)</button>' +
       '  </div>' +
       '</div>' +
-      '<div class="card table-card"><div class="card-header"><h3>Otomatik Değişiklik & Denetim Günlüğü (Audit Log)</h3></div>' +
+      '<div class="card table-card"><div class="card-header"><h3>Yapılan İşlemler</h3></div>' +
       '<div class="table-wrap"><table class="data-table"><thead><tr><th>Tarih</th><th>İşlemi Yapan</th><th>İşlem</th><th>Detay</th></tr></thead><tbody>' +
       (logRows || '<tr><td colspan="4" class="text-center muted">Kayıt yok.</td></tr>') +
       '</tbody></table></div></div>'
@@ -1391,13 +1333,14 @@ window.UiAdmin = (function () {
     const currentApiUrl = Api.getEffectiveApiUrl();
 
     return (
-      '<div class="card">' +
-      '  <div class="card-header"><div><h3>1. Renk Teması Seçimi (5 Kurumsal Palet)</h3><p class="muted small-txt">Seçtiğiniz tema tüm sakinlerin ekranında, grafiklerde ve vektör logoda anında uygulanır.</p></div></div>' +
+      bolumDugmeleri([['bol-tema', 'Renk'], ['bol-logo', 'Logo'], ['bol-bildirim', 'Bildirimler'], ['bol-aidat', 'Otomatik aidat']]) +
+      '<div class="card" id="bol-tema">' +
+      '  <div class="card-header"><div><h3>Renk Seçimi</h3><p class="muted small-txt">Seçtiğiniz tema tüm sakinlerin ekranında, grafiklerde ve vektör logoda anında uygulanır.</p></div></div>' +
       '  <div class="theme-grid">' + themeCards + '</div>' +
       '</div>' +
 
-      '<div class="card">' +
-      '  <div class="card-header"><div><h3>2. Site Logosu Seçimi (Renkten Bağımsız)</h3><p class="muted small-txt">Hazır 4 vektör logodan birini seçin veya kendi özel site logonuzu yükleyin.</p></div></div>' +
+      '<div class="card" id="bol-logo">' +
+      '  <div class="card-header"><div><h3>Logo Seçimi</h3><p class="muted small-txt">Hazır logolardan birini seçin veya kendi resminizi yükleyin.</p></div></div>' +
       '  <div class="logo-grid">' + logoCards + '</div>' +
       '  <form class="inline-form" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);" onsubmit="App.handleUploadCustomLogo(event)">' +
       '    <input name="foto" type="file" accept="image/*" class="input-file" style="max-width:320px;" required>' +
@@ -1405,10 +1348,11 @@ window.UiAdmin = (function () {
       '  </form>' +
       '</div>' +
 
+      '<div id="bol-bildirim"></div>' +
       renderBildirimAyarlari(st) +
 
-      '<div class="card">' +
-      '  <div class="card-header"><div><h3>3. Aidat Otomasyonu & Uygulama Adresi</h3><p class="muted small-txt">Faturalar her ay elle girilir; aidat kendiliğinden açılabilir.</p></div></div>' +
+      '<div class="card" id="bol-aidat">' +
+      '  <div class="card-header"><div><h3>Otomatik Aidat</h3><p class="muted small-txt">Faturalar her ay elle girilir; aidat kendiliğinden açılabilir.</p></div></div>' +
       '  <form onsubmit="App.handleSaveSettings(event)">' +
       '    <div class="form-row">' +
       '      <div class="form-group"><label>Her ayın başında aidat kendiliğinden açılsın</label><select name="OTOMATIK_AY" class="input-select">' +
@@ -1423,26 +1367,26 @@ window.UiAdmin = (function () {
 
       '  <hr class="sep">' +
       '  <div class="privacy-box">' +
-      '    <strong>4. Yasal Hatırlatma & İcra Takibi Eşiği Ayarları (634 sayılı KMK m. 20)</strong>' +
-      '    <p class="muted small-txt" style="margin:4px 0 12px;">Günü geçen ödemelerde sakinlere gösterilen teşvik edici yasal bilgilendirme ve icra eşiği ayarları:</p>' +
+      '    <strong>Geç Ödeyene Gösterilen Yasal Uyarı</strong>' +
+      '    <p class="muted small-txt" style="margin:4px 0 12px;">Bu bölüm yalnız yazıdır; borca para eklemez. Para eklemek için “Aidat, Fatura ve Gider” sayfasındaki Gecikme Zammı’nı kullanın.</p>' +
       '    <form onsubmit="App.handleSaveSettings(event)">' +
       '      <div class="form-row">' +
-      '        <div class="form-group"><label>İcra Takibi Uyarı Eşiği (Dönem Sayısı)</label><input name="ICRA_ESIK_AY" type="number" min="1" max="12" class="input-text" value="' + Utils.escapeHtml(st.ICRA_ESIK_AY || '3') + '"></div>' +
-      '        <div class="form-group"><label>KMK m.20 Aylık Gecikme Tazminatı Oranı (%)</label><input name="GECIKME_TAZMINATI_ORANI" type="number" min="0" max="20" step="0.5" class="input-text" value="' + Utils.escapeHtml(st.GECIKME_TAZMINATI_ORANI || '5') + '"></div>' +
+      '        <div class="form-group"><label>Kaç ay ödenmezse icra uyarısı çıksın?</label><input name="ICRA_ESIK_AY" type="number" min="1" max="12" class="input-text" value="' + Utils.escapeHtml(st.ICRA_ESIK_AY || '3') + '"></div>' +
+      '        <div class="form-group"><label>Yazıda gösterilecek aylık gecikme oranı (%)</label><input name="GECIKME_TAZMINATI_ORANI" type="number" min="0" max="20" step="0.5" class="input-text" value="' + Utils.escapeHtml(st.GECIKME_TAZMINATI_ORANI || '5') + '"></div>' +
       '      </div>' +
       '      <div class="form-group"><label>Daire Ekranında Gösterilecek Yasal Bilgilendirme Metni</label><textarea name="YASAL_UYARI_METNI" rows="2" class="input-text">' + Utils.escapeHtml(st.YASAL_UYARI_METNI || '') + '</textarea></div>' +
       '      <button type="submit" class="btn btn-primary btn-sm">Yasal Ayarları Kaydet</button>' +
       '    </form>' +
       '  </div>' +
 
-      '  <div class="privacy-box" style="margin-bottom:0;">' +
-      '    <strong>Hızlı API Bağlantısı (Tek Tıkla Canlıya Geçiş Testi)</strong>' +
+      '  <details class="privacy-box" style="margin-bottom:0;">' +
+      '    <summary><strong>Teknik ayar (dokunmayın)</strong></summary>' +
       '    <p class="muted small-txt" style="margin:4px 0 10px;">Google Apps Script Web App adresinizi buradan kaydederek anında canlı veritabanına bağlanabilirsiniz. (Tüm sakinler için kalıcı olarak <code>js/config.js</code> içine de yapıştırın.)</p>' +
       '    <form class="inline-form" onsubmit="App.handleSaveApiOverride(event)">' +
       '      <input name="api_url" type="url" class="input-text" placeholder="https://script.google.com/macros/s/.../exec" value="' + Utils.escapeHtml(currentApiUrl) + '">' +
       '      <button type="submit" class="btn btn-outline btn-sm">Bağlan</button>' +
       '    </form>' +
-      '  </div>' +
+      '  </details>' +
       '</div>'
     );
   }
