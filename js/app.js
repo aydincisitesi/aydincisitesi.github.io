@@ -160,7 +160,7 @@ window.App = (function () {
     const yaziyor = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
     if (degisti && !(eldenAcildi && yaziyor)) render();
     updateGuideButton();
-    if (fromCard && state.residentData) Gonder.welcome(state.residentData.daire);
+    if (fromCard && state.residentData && !state.residentData.daire.sifre_degismeli) Gonder.welcome(state.residentData.daire);
     if (!sessionStorage.getItem('aydinci_visit_tracked')) {
       sessionStorage.setItem('aydinci_visit_tracked', '1');
       trackDeviceUsage('visit');
@@ -382,6 +382,30 @@ window.App = (function () {
     }
   }
 
+  // ---------------- İLK GİRİŞ: KENDİ ŞİFRESİNİ SEÇME ----------------
+  // Verilen şifre (QR kartında yazan) bir kez kullanılır; KVKK ve telefondan sonra sorulur.
+  function needsNewPin() {
+    const d = state.residentData && state.residentData.daire;
+    return Boolean(d && d.sifre_degismeli && !needsOnboarding());
+  }
+
+  function updateNewPin() {
+    let el = document.getElementById('pin-modal');
+    if (!needsNewPin()) { if (el) el.remove(); return; }
+    if (el) return;
+    el = document.createElement('div');
+    el.id = 'pin-modal';
+    el.className = 'modal-backdrop open zorunlu';
+    el.innerHTML =
+      '<div class="modal-card"><div class="modal-header"><h3>Kendi şifrenizi seçin</h3></div>' +
+      '<div class="modal-body"><p>Size verilen şifre yalnızca ilk giriş içindir. Sadece sizin bileceğiniz <strong>4 rakamlı</strong> yeni bir şifre yazın ve unutmayın.</p>' +
+      '<form onsubmit="App.pinChangeSubmit(event)">' + pinFields() +
+      '<button type="submit" class="btn btn-primary btn-block">Şifremi Kaydet</button>' +
+      '<button type="button" class="btn btn-outline btn-block" style="margin-top:8px;" onclick="App.logoutResident()">Çıkış</button>' +
+      '</form></div></div>';
+    document.body.appendChild(el);
+  }
+
   function render() {
     // Nav aktif durumu
     document.querySelectorAll('[data-tab]').forEach(function (btn) {
@@ -391,7 +415,8 @@ window.App = (function () {
     updateNotificationBadge();
     updateIdentity();
     updateOnboarding();
-    if (window.Bildirim) Bildirim.update(state, needsOnboarding());
+    updateNewPin();
+    if (window.Bildirim) Bildirim.update(state, needsOnboarding() || needsNewPin());
     updateGuideButton();
     if (window.Deneme) Deneme.update(state);
     const root = document.getElementById('app-root');
@@ -527,7 +552,10 @@ window.App = (function () {
     try {
       await Api.call('change_pin', { token: localStorage.getItem(RES_TOKEN_KEY), yeni_pin: pin });
       state.residentData.daire.pin = pin;
+      state.residentData.daire.sifre_degismeli = false;
+      Api.forgetSession('daire'); // saklı eski bilgi yeniden şifre sordurmasın
       Gonder.close();
+      render();
       Utils.toast('Yeni şifreniz kaydedildi.');
     } catch (err) {
       Utils.toast(err.message, 'error');
@@ -1232,7 +1260,8 @@ window.App = (function () {
         );
       }).join('') : '<p class="muted">Yeni bildirim bulunmuyor.</p>';
     }
-    localStorage.setItem(NOTIF_SEEN_KEY, Utils.todayStr() + ' 23:59:59');
+    const simdi = new Date();
+    localStorage.setItem(NOTIF_SEEN_KEY, Utils.todayStr() + ' ' + String(simdi.getHours()).padStart(2, '0') + ':' + String(simdi.getMinutes()).padStart(2, '0') + ':' + String(simdi.getSeconds()).padStart(2, '0'));
     Bildir.markRead(state.residentData);
     updateNotificationBadge();
     const m = document.getElementById('notif-drawer-modal');

@@ -415,7 +415,7 @@ var Gonder = (function () {
   function openNewPin() {
     modal('Yeni Şifre Ver', '<form onsubmit="Gonder.saveNewPin(event)">' +
       '<div class="form-group"><label>Hangi daire şifresini unuttu?</label><select name="daire_no" class="input-select" required><option value="">Daire seçin…</option>' + aptOptions() + '</select></div>' +
-      '<p class="muted small-txt">Yalnızca şifre değişir; kişisel link ve QR kart çalışmaya devam eder.</p>' +
+      '<p class="muted small-txt">Yalnızca şifre değişir; kişisel link ve QR kart çalışmaya devam eder. Sakin ilk girişte kendi şifresini seçer.</p>' +
       '<button type="submit" class="btn btn-primary btn-block">Yeni Şifre Oluştur</button></form>');
   }
 
@@ -616,7 +616,7 @@ var Gonder = (function () {
   }
 
   // ---------------- QR KARTI ----------------
-  // Kartlar kalıcıdır: üzerinde şifre yazmaz, şifre değişse de geçerli kalır.
+  // QR kalıcıdır. Altındaki şifre, kamerası kodu okumayanlar içindir ve ilk girişte değiştirilir.
   var PAGE_W = 1654, PAGE_H = 2339, KOLON = 3, SATIR = 4, KENAR = 40;
 
   function loadQr(d) {
@@ -629,14 +629,26 @@ var Gonder = (function () {
   }
 
   function drawCard(g, d, img, x, y, w, h) {
-    var cx = x + w / 2;
+    var cx = x + w / 2, en = w - 30;
+    var adres = baseUrl().replace(/^https?:\/\//, '');
+    var pin = /^\d{4}$/.test(String(d.pin)) ? String(d.pin) : '';
     g.fillStyle = '#000'; g.textAlign = 'center';
-    g.font = '24px Arial'; g.fillText(siteName(), cx, y + 42, w - 30);
-    g.font = 'bold 56px Arial'; g.fillText('DAİRE ' + d.daire_no, cx, y + 100);
-    var s = Math.min(w - 70, h - 165);
+    g.font = '22px Arial'; g.fillText(siteName(), cx, y + 36, en);
+    g.font = 'bold 50px Arial'; g.fillText('DAİRE ' + d.daire_no, cx, y + 86);
+    var s = Math.min(w - 70, h - 294);
     g.imageSmoothingEnabled = false;
-    g.drawImage(img, cx - s / 2, y + 112, s, s);
-    g.font = '24px Arial'; g.fillText('Telefon kameranızı kare koda tutun', cx, y + h - 22, w - 30);
+    g.drawImage(img, cx - s / 2, y + 98, s, s);
+    g.font = '22px Arial'; g.fillText('Telefon kameranızı kare koda tutun', cx, y + s + 124, en);
+    g.fillRect(x + 40, y + h - 160, w - 80, 2);
+    g.font = '21px Arial'; g.fillText('Kod okunmazsa internete şunu yazın:', cx, y + h - 133, en);
+    g.font = 'bold 25px Arial'; g.fillText(adres, cx, y + h - 106, en);
+    g.font = '21px Arial'; g.fillText('sonra “Dairem”e dokunun', cx, y + h - 81, en);
+    if (d.sifre_secildi) {
+      g.font = 'bold 25px Arial'; g.fillText('Şifre: kendi seçtiğiniz şifre', cx, y + h - 36, en);
+    } else if (pin) {
+      g.font = 'bold 40px Arial'; g.fillText('Şifre: ' + pin, cx, y + h - 41, en);
+      g.font = '19px Arial'; g.fillText('İlk girişte kendi şifrenizi seçin', cx, y + h - 16, en);
+    }
   }
 
   function newCanvas(w, h) {
@@ -724,8 +736,8 @@ var Gonder = (function () {
   function oneCard(no) {
     var d = apt(no);
     return loadQr(d).then(function (img) {
-      var c = newCanvas(540, 580);
-      drawCard(c.getContext('2d'), d, img, 0, 0, 540, 580);
+      var c = newCanvas(540, 640);
+      drawCard(c.getContext('2d'), d, img, 0, 0, 540, 640);
       return c;
     });
   }
@@ -756,7 +768,7 @@ var Gonder = (function () {
         (phone ? '<a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="' + esc(Utils.buildWhatsAppUrl(phone, msg)) + '">Sakine Giriş Linki Gönder</a>' : '') + '</div>';
     }
     modal('Daire QR Kartları', picker + one + all +
-      '<p class="help-note-box">Kart dairenin anahtarı gibidir: kapıya asmayın, elden veya zarfla verin. Şifre değişse de kart geçerli kalır.</p>');
+      '<p class="help-note-box">Kart dairenin anahtarı gibidir: kapıya asmayın, elden veya zarfla verin. Karttaki şifre ilk giriş içindir; sakin kendi şifresini seçse de kare kod çalışmaya devam eder.</p>');
     if (d) oneCard(d.daire_no).then(function (c) { var i = document.querySelector('#gq-modal .qr-preview'); if (i) i.src = c.toDataURL('image/png'); });
   }
 

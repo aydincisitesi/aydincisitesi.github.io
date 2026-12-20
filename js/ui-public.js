@@ -721,8 +721,25 @@ window.UiPublic = (function () {
   }
 
 
+  // Kayıt numarasındaki zaman damgasından ('AN-1700000000000') eklenme anı.
+  function eklenmeAni(id, yedek) {
+    const m = String(id || '').match(/-(\d{13})$/);
+    if (!m) return String(yedek || '');
+    const d = new Date(Number(m[1])), iki = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + iki(d.getMonth() + 1) + '-' + iki(d.getDate()) + ' ' + iki(d.getHours()) + ':' + iki(d.getMinutes()) + ':' + iki(d.getSeconds());
+  }
+
   function buildNotificationItems(pub, res) {
     const items = [];
+    (pub.documents || []).slice(0, 6).forEach(function (b) {
+      items.push({ id: 'doc-' + b.id, date: eklenmeAni(b.id, b.tarih), tag: b.kategori || 'Karar Defteri', title: b.baslik, desc: b.ozet || '', tab: 'planlar' });
+    });
+    (pub.plannedWorks || []).slice(-6).forEach(function (p) {
+      items.push({ id: 'plan-' + p.id, date: p.olusturma_tarihi || eklenmeAni(p.id, ''), tag: 'Planlanan İş', title: p.baslik, desc: p.durum || '', tab: 'planlar' });
+    });
+    (pub.bankStatements || []).slice(0, 3).forEach(function (e) {
+      items.push({ id: 'stm-' + e.id, date: e.olusturma_tarihi || '', tag: 'Banka Bakiyesi', title: Utils.formatPeriod(e.donem) + ' bakiyesi yayınlandı', desc: e.notlar || '', tab: 'ozet' });
+    });
     (pub.expenses || []).slice(0, 6).forEach(function (g) {
       items.push({
         id: 'exp-' + g.id,
@@ -747,7 +764,7 @@ window.UiPublic = (function () {
     (pub.polls || []).filter(function (a) { return a.durum === 'aktif'; }).forEach(function (a) {
       items.push({
         id: 'poll-' + a.id,
-        date: a.son_tarih || '',
+        date: eklenmeAni(a.id, a.son_tarih),
         tag: 'Aktif Anket',
         title: a.soru,
         desc: 'Oylamaya katılabilirsiniz',
@@ -765,7 +782,7 @@ window.UiPublic = (function () {
       });
     }
     const mine = Bildir.items(res);
-    return mine.concat(items.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, 12 - Math.min(mine.length, 6)));
+    return mine.concat(items.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, 40));
   }
 
 

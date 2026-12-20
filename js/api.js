@@ -547,6 +547,14 @@ const yeniPin = function () {
       return no;
     };
 
+    // Sunucudaki gibi: verilen şifre geçicidir, sakin kendi şifresini seçene kadar sorulur.
+    const sifreSec = function (d) {
+      const no = Number(d.daire_no), r = (kurtar[no] = kurtar[no] || {}), pin = yeniPin();
+      if (!r.sifre_secildi && pin === String(d.pin)) throw new Error('Size verilen şifreden farklı bir şifre seçin.');
+      d.pin = pin;
+      r.sifre_secildi = new Date().toISOString();
+    };
+
     function findDemoResident() {
       let d = null, subRole = 'sakin';
       if (p.token) {
@@ -569,7 +577,7 @@ if (action === 'forgot_check') { tanidik(); return { tanindi: true }; }
     if (action === 'forgot_reset') {
       const no = tanidik();
       const d = db.apartments.find(function (x) { return Number(x.daire_no) === no; });
-      d.pin = yeniPin();
+      sifreSec(d);
       if (db.kilit) delete db.kilit['daire' + no];
       demoLog(db, 'Daire ' + no, 'sakin', 'SIFRE_KURTARMA', 'Şifre kayıtlı telefondan yenilendi.');
       saveDemoDb(db);
@@ -579,7 +587,7 @@ if (action === 'forgot_check') { tanidik(); return { tanindi: true }; }
     if (action === 'change_pin') {
       const auth = findDemoResident();
       if (auth.subRole !== 'sakin') throw new Error('Daire şifresini yalnızca daire sakini değiştirebilir.');
-      auth.daire.pin = yeniPin();
+      sifreSec(auth.daire);
       if (db.kilit) delete db.kilit['daire' + auth.daire.daire_no];
       saveDemoDb(db);
       return { changed: true };
@@ -632,6 +640,7 @@ let anahtar = '';
         daire: {
           daire_no: d.daire_no, kat: d.kat, sakin_adi: d.sakin_adi || ('Daire ' + d.daire_no),
           pin: auth.subRole === 'sakin' ? String(d.pin) : '',
+          sifre_degismeli: auth.subRole === 'sakin' && !(kurtar[dNoK] && kurtar[dNoK].sifre_secildi),
           ev_sahibi_adi: d.ev_sahibi_adi, muaf: d.muaf, sub_role: auth.subRole,
           token: auth.subRole === 'ev_sahibi' ? d.ev_sahibi_token : d.token,
           telefon: String((auth.subRole === 'sakin' ? d.telefon : d.ev_sahibi_tel) || ''),
@@ -798,6 +807,7 @@ let anahtar = '';
           telefon: (s.rol === 'denetci' || !(perms.telefon_daire || perms.wp_yazdir || perms.odeme_isle || perms.borc_hatirlat)) ? '' : (d.telefon || ''),
           ev_sahibi_tel: (s.rol === 'denetci' || !perms.telefon_daire) ? '' : (d.ev_sahibi_tel || ''),
           pin: (s.rol === 'denetci' || !(perms.telefon_daire || perms.wp_yazdir)) ? '****' : d.pin,
+          sifre_secildi: Boolean(db.kurtarma && db.kurtarma[d.daire_no] && db.kurtarma[d.daire_no].sifre_secildi),
           token: (s.rol === 'denetci' || !(perms.telefon_daire || perms.wp_yazdir)) ? '' : d.token,
           ev_sahibi_token: (s.rol === 'denetci' || !perms.telefon_daire) ? '' : d.ev_sahibi_token,
           toplam_borc: toplamBorc, toplam_odenen: toplamOdenen,
@@ -1205,6 +1215,7 @@ let anahtar = '';
       if (!d) throw new Error('Daire bulunamadı.');
       const eski = String(d.pin);
       do { d.pin = String(Math.floor(1000 + Math.random() * 9000)); } while (d.pin === eski);
+      if (db.kurtarma && db.kurtarma[d.daire_no]) delete db.kurtarma[d.daire_no].sifre_secildi;
       if (db.kilit) delete db.kilit['daire' + d.daire_no];
       demoLog(db, s.ad_soyad, s.rol, 'DAIRE_SIFRE_YENILE', 'Daire ' + d.daire_no);
       saveDemoDb(db);

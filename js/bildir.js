@@ -40,6 +40,18 @@ var Bildir = (function () {
     });
     (res.ledger || []).forEach(function (l) {
       if (!(Number(l.toplam_borc) > 0)) return;
+      if (l.kalemler && l.kalemler.length) {
+        l.kalemler.forEach(function (k) {
+          list.push({
+            key: 'kal:' + k.id,
+            date: String(k.olusturma_tarihi || (l.donem + '-01')).slice(0, 10),
+            tag: 'Yeni Borç',
+            title: k.kalem_turu + ': ' + Utils.formatTL(k.daire_basi_tutar),
+            desc: Utils.formatPeriod(l.donem)
+          });
+        });
+        return;
+      }
       list.push({
         key: 'chg:' + l.donem + ':' + l.toplam_borc,
         date: String(l.donem) + '-01',
@@ -48,6 +60,9 @@ var Bildir = (function () {
         desc: l.kalan > 0 ? 'Kalan: ' + Utils.formatTL(l.kalan) : 'Ödendi'
       });
     });
+    (res.gecikme || []).forEach(function (z) {
+      list.push({ key: 'gz:' + z.id, date: String(z.tarih || '').slice(0, 10), tag: 'Gecikme Zammı', title: 'Gecikme zammı: ' + Utils.formatTL(z.tutar), desc: Utils.formatPeriod(z.donem) });
+    });
     return list;
   }
 
@@ -55,9 +70,12 @@ var Bildir = (function () {
   function items(res) {
     if (!res || !res.daire) return [];
     var store = load(), no = String(res.daire.daire_no), first = !store[no], known = store[no] || {}, changed = first;
+    // Borç satırları kalem kalem tutulmaya yeni geçti: ilk seferde eskiler "yeni" sayılmaz.
+    var kalemIlk = !Object.keys(known).some(function (k) { return k.indexOf('kal:') === 0; }) && Object.keys(known).some(function (k) { return k.indexOf('chg:') === 0; });
     var list = events(res).map(function (ev) {
       if (!known[ev.key]) {
-        known[ev.key] = { r: first, d: first ? ev.date : Utils.todayStr() };
+        var eski = first || (kalemIlk && ev.key.indexOf('kal:') === 0);
+        known[ev.key] = { r: eski, d: eski ? ev.date : Utils.todayStr() };
         changed = true;
       }
       return { id: ev.key, date: known[ev.key].d, tag: ev.tag, title: ev.title, desc: ev.desc, tab: 'dairem', unread: !known[ev.key].r, personal: true };

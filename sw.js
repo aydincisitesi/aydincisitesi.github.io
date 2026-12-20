@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aydinci-pwa-v9.13.0-canli';
+const CACHE_NAME = 'aydinci-pwa-v9.13.1-canli';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -83,7 +83,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 // ---------------- TELEFON BİLDİRİMLERİ ----------------
-// Firebase'den gelen mesaj { data: { title, body, url, tag } } biçimindedir.
+// Firebase'den gelen mesaj { data: { title, body, url } } biçimindedir.
 // iPhone, gelen her mesajda bildirim gösterilmesini şart koşar; bu yüzden her zaman gösterilir.
 self.addEventListener('push', (event) => {
   let j = {};
@@ -100,7 +100,7 @@ self.addEventListener('push', (event) => {
     lang: 'tr',
     vibrate: [120, 60, 120]
   };
-  if (d.tag) { options.tag = d.tag; options.renotify = true; }
+  // Etiket kullanılmaz: her bildirim ayrı durur, yenisi eskisinin yerine geçmez.
   event.waitUntil(Promise.all([
     self.registration.showNotification(title, options),
     (self.navigator && self.navigator.setAppBadge) ? self.navigator.setAppBadge().catch(() => {}) : Promise.resolve()
