@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aydinci-pwa-v9.13.1-canli';
+const CACHE_NAME = 'aydinci-pwa-v9.13.2-canli';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -26,7 +26,7 @@ const STATIC_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS.map((u) => new Request(u, { cache: 'reload' }))))
   );
   self.skipWaiting();
 });
@@ -47,20 +47,22 @@ self.addEventListener('fetch', (event) => {
 
   // Network-first for HTML & config.js so live updates appear immediately
   const isFreshPriority = url.pathname.endsWith('/') || url.pathname.endsWith('.html') || url.pathname.endsWith('config.js');
+  // Sayfalar adresteki ?t=, ?sekme= gibi ekler olmadan saklanır: giriş anahtarı önbelleğe yazılmaz, bildirimden açılış da hızlı olur.
+  const sayfa = url.origin + url.pathname;
   // Hız: internet yavaşsa 2 saniye sonra eldeki kopya açılır, yenisi arkada önbelleğe yazılır.
   if (isFreshPriority) {
     const ag = fetch(event.request).then((res) => {
       if (res && res.status === 200) {
         const copy = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        caches.open(CACHE_NAME).then((cache) => cache.put(sayfa, copy));
       }
       return res;
     });
-    const bekle = new Promise((resolve) => setTimeout(() => resolve(caches.match(event.request)), 2000));
+    const bekle = new Promise((resolve) => setTimeout(() => resolve(caches.match(sayfa)), 2000));
     event.respondWith(
       Promise.race([ag, bekle])
         .then((res) => res || ag)
-        .catch(() => caches.match(event.request).then((c) => c || ag))
+        .catch(() => caches.match(sayfa).then((c) => c || ag))
     );
     event.waitUntil(ag.catch(() => {}));
     return;

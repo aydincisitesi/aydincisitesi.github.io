@@ -37,6 +37,11 @@ window.App = (function () {
     loading: false
   };
 
+  // Oturum yalnızca sunucu girişi gerçekten reddederse kapatılır; geçici sunucu hatası kimseyi çıkarmaz.
+  function girisReddedildi(e) {
+    return !e.network && /PIN hatalı|geçersiz veya pasif|süreniz dolmuş/.test(String(e.message));
+  }
+
   async function init() {
     localStorage.removeItem('aydinci_large_font_v1'); // kaldırılan "A+ Büyüt" ayarı
 
@@ -133,7 +138,7 @@ window.App = (function () {
         if (!eldeDaire || JSON.stringify(veri) !== JSON.stringify(eldeDaire)) degisti = true;
         state.residentData = veri;
       } catch (e) {
-        if (e.network) Utils.toast(e.message, 'error');
+        if (!girisReddedildi(e)) Utils.toast(e.network ? e.message : 'Sunucu şu an yoğun. Biraz sonra yeniden açın.', 'error');
         else {
           localStorage.removeItem(RES_TOKEN_KEY); Api.forgetSession('daire'); state.residentData = null; degisti = true;
           Utils.toast('Giriş linkiniz artık geçerli değil. Yöneticiden yenisini isteyin.', 'error');
@@ -147,7 +152,8 @@ window.App = (function () {
         if (!eldeYonetim || JSON.stringify(veri) !== JSON.stringify(eldeYonetim)) degisti = true;
         state.adminData = veri;
       } catch (e) {
-        if (!e.network) {
+        if (!girisReddedildi(e)) Utils.toast(e.network ? e.message : 'Sunucu şu an yoğun. Biraz sonra yeniden açın.', 'error');
+        else {
           localStorage.removeItem(STAFF_TOKEN_KEY); Api.forgetSession('yetkili'); state.adminData = null; degisti = true;
           localStorage.removeItem(SETUP_STEP1_KEY);
           localStorage.removeItem(PWA_INSTALLED_KEY);
